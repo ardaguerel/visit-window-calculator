@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visit Window Calculator</title>
+  <meta name="description" content="Plan clinical trial visit windows around weekends, Turkish public holidays and site closures. Runs in the browser; no data leaves your computer.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="band">
+    <div class="wrap head">
+      <div>
+        <h1 data-i18n="title">Visit Window Calculator</h1>
+        <p class="sub" data-i18n="subtitle"></p>
+      </div>
+      <div class="lang" role="group" aria-label="Language">
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="tr">TR</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="note privacy" data-i18n="privacy"></p>
+
+    <section class="card no-print-border">
+      <h2 data-i18n="settings"></h2>
+      <div class="grid">
+        <label><span data-i18n="anchorDate"></span>
+          <input type="date" id="anchorDate">
+          <small data-i18n="anchorHint"></small>
+        </label>
+        <label><span data-i18n="anchorLabel"></span>
+          <input type="text" id="anchorLabel" maxlength="40" placeholder="C1D1">
+        </label>
+        <label><span data-i18n="scheduleLabel"></span>
+          <input type="text" id="label" maxlength="60" placeholder="STUDY-001 / 9001-0005">
+        </label>
+        <label><span data-i18n="convention"></span>
+          <select id="convention">
+            <option value="day1" data-i18n="conv_day1"></option>
+            <option value="day0" data-i18n="conv_day0"></option>
+          </select>
+        </label>
+        <label><span data-i18n="prefer"></span>
+          <select id="prefer">
+            <option value="earlier" data-i18n="prefer_earlier"></option>
+            <option value="later" data-i18n="prefer_later"></option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="saturdayWorking"> <span data-i18n="saturday"></span></label>
+        <label class="wide"><span data-i18n="closures"></span>
+          <textarea id="closures" rows="2" spellcheck="false"></textarea>
+          <small data-i18n="closuresHint"></small>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar no-print">
+        <h2 data-i18n="schedule"></h2>
+        <div class="tools">
+          <label class="inline"><span data-i18n="template"></span>
+            <select id="template">
+              <option value="onc" data-i18n="tpl_onc"></option>
+              <option value="fixed" data-i18n="tpl_fixed"></option>
+              <option value="blank" data-i18n="tpl_blank"></option>
+            </select>
+          </label>
+          <button type="button" id="loadTemplate" data-i18n="load"></button>
+          <button type="button" id="addVisit" data-i18n="addVisit"></button>
+          <button type="button" id="addRepeat" data-i18n="addRepeat"></button>
+          <button type="button" id="saveJson" data-i18n="saveJson"></button>
+          <button type="button" id="openJson" data-i18n="openJson"></button>
+          <input type="file" id="fileInput" accept=".json,application/json" hidden>
+          <button type="button" id="clearAll" class="ghost" data-i18n="clear"></button>
+        </div>
+      </div>
+      <h2 class="print-only" id="printTitle"></h2>
+
+      <form id="repeatPanel" class="repeat no-print" hidden>
+        <h3 data-i18n="rep_title"></h3>
+        <div class="grid">
+          <label><span data-i18n="rep_pattern"></span><input type="text" id="repPattern" value="C{n}D1"></label>
+          <label><span data-i18n="rep_start"></span><input type="number" id="repStart" value="2" min="0"></label>
+          <label><span data-i18n="rep_count"></span><input type="number" id="repCount" value="4" min="1" max="60"></label>
+          <label><span data-i18n="rep_interval"></span><input type="number" id="repInterval" value="21" min="1"></label>
+          <label><span>−</span><input type="number" id="repMinus" value="3" min="0"></label>
+          <label><span>+</span><input type="number" id="repPlus" value="3" min="0"></label>
+          <label class="check wide"><input type="checkbox" id="repChain" checked> <span data-i18n="rep_chain"></span></label>
+          <label id="repRefWrap"><span data-i18n="rep_first"></span><select id="repRef"></select></label>
+          <label id="repFirstDayWrap" hidden><span data-i18n="rep_firstDay"></span><input type="number" id="repFirstDay" value="8"></label>
+        </div>
+        <div class="actions">
+          <button type="submit" class="primary" data-i18n="rep_add"></button>
+          <button type="button" id="repCancel" class="ghost" data-i18n="cancel"></button>
+        </div>
+      </form>
+
+      <div class="table-wrap">
+        <table id="table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th data-i18n="col_visit"></th>
+              <th data-i18n="col_ref"></th>
+              <th class="num" data-i18n="col_day"></th>
+              <th class="num" data-i18n="col_minus"></th>
+              <th class="num" data-i18n="col_plus"></th>
+              <th data-i18n="col_target"></th>
+              <th data-i18n="col_window"></th>
+              <th data-i18n="col_suggested"></th>
+              <th data-i18n="col_actual"></th>
+              <th data-i18n="col_status"></th>
+              <th class="no-print"></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" class="empty" data-i18n="empty" hidden></p>
+      </div>
+
+      <div class="exports no-print">
+        <button type="button" id="exportCsv" data-i18n="exportCsv"></button>
+        <button type="button" id="exportIcs" data-i18n="exportIcs"></button>
+        <button type="button" id="print" data-i18n="print"></button>
+        <span id="toast" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="holidays"></h2>
+      <ul id="holidayList" class="holidays"></ul>
+      <p class="muted" id="coverage"></p>
+    </section>
+
+    <footer>
+      <p data-i18n="disclaimer"></p>
+      <p><a href="https://github.com/ardaguerel/visit-window-calculator" data-i18n="source"></a> · MIT</p>
+    </footer>
+  </main>
+
+  <script src="js/holidays-tr.js"></script>
+  <script src="js/schedule.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/templates.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

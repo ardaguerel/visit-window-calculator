@@ -1,0 +1,8 @@
+{
+  "name": "visit-window-calculator",
+  "version": "1.0.0",
+  "description": "Clinical trial visit window calculator with Turkish public holidays. Static, runs in the browser.",
+  "private": true,
+  "license": "MIT",
+  "scripts": { "test": "node --test" }
+}
