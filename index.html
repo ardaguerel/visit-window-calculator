@@ -5,112 +5,171 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Visit Window Calculator</title>
   <meta name="description" content="Plan clinical trial visit windows around weekends, Turkish public holidays and site closures. Runs in the browser; no data leaves your computer.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314284b'/%3E%3Crect x='5' y='13' width='22' height='7' rx='3.5' fill='%235b9bf0'/%3E%3Ccircle cx='18' cy='16.5' r='5.5' fill='%23fff'/%3E%3C/svg%3E">
+  <script>
+    // before the first paint, so a dark page does not flash white
+    (function () {
+      var theme = 'auto';
+      try { theme = JSON.parse(localStorage.getItem('vwc.prefs.v1')).theme || 'auto'; } catch (e) { /* first visit */ }
+      if (theme !== 'light' && theme !== 'dark') theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+    }());
+  </script>
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header class="band">
     <div class="wrap head">
-      <div>
+      <svg class="logo" viewBox="0 0 44 44" aria-hidden="true">
+        <rect x="3" y="6" width="38" height="35" rx="8" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+        <path d="M13 2.5v7M31 2.5v7M4 15h36" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+        <rect x="9" y="24" width="26" height="8" rx="4" fill="#5b9bf0"/>
+        <circle cx="25" cy="28" r="6" fill="#fff"/>
+      </svg>
+      <div class="ttl">
         <h1 data-i18n="title">Visit Window Calculator</h1>
         <p class="sub" data-i18n="subtitle"></p>
       </div>
-      <div class="lang" role="group" aria-label="Language">
-        <button type="button" data-lang="en">EN</button>
-        <button type="button" data-lang="tr">TR</button>
+      <div class="switches">
+        <div class="switch" role="group" data-i18n-label="theme">
+          <button type="button" data-theme-set="light" data-i18n="theme_light"></button>
+          <button type="button" data-theme-set="dark" data-i18n="theme_dark"></button>
+          <button type="button" data-theme-set="auto" data-i18n="theme_auto"></button>
+        </div>
+        <div class="switch" role="group" aria-label="Language">
+          <button type="button" data-lang="en" aria-label="English">EN</button>
+          <button type="button" data-lang="tr" aria-label="Türkçe">TR</button>
+        </div>
       </div>
     </div>
   </header>
 
   <main class="wrap">
-    <p class="note privacy" data-i18n="privacy"></p>
+    <p class="privacy"><span data-i18n="privacy"></span> <button type="button" id="wipe" class="link" data-i18n="wipe"></button></p>
+    <h2 class="print-only" id="printTitle"></h2>
 
-    <section class="card no-print-border">
-      <h2 data-i18n="settings"></h2>
-      <div class="grid">
-        <label><span data-i18n="anchorDate"></span>
-          <input type="date" id="anchorDate">
-          <small data-i18n="anchorHint"></small>
-        </label>
-        <label><span data-i18n="anchorLabel"></span>
-          <input type="text" id="anchorLabel" maxlength="40" placeholder="C1D1">
-        </label>
-        <label><span data-i18n="scheduleLabel"></span>
-          <input type="text" id="label" maxlength="60" placeholder="STUDY-001 / 9001-0005">
-        </label>
-        <label><span data-i18n="convention"></span>
-          <select id="convention">
-            <option value="day1" data-i18n="conv_day1"></option>
-            <option value="day0" data-i18n="conv_day0"></option>
-          </select>
-        </label>
-        <label><span data-i18n="prefer"></span>
-          <select id="prefer">
-            <option value="earlier" data-i18n="prefer_earlier"></option>
-            <option value="later" data-i18n="prefer_later"></option>
-          </select>
-        </label>
-        <label class="check"><input type="checkbox" id="saturdayWorking"> <span data-i18n="saturday"></span></label>
-        <label class="wide"><span data-i18n="closures"></span>
-          <textarea id="closures" rows="2" spellcheck="false"></textarea>
-          <small data-i18n="closuresHint"></small>
-        </label>
+    <section class="card no-print">
+      <div class="people">
+        <h2 data-i18n="participants"></h2>
+        <div id="subjects" class="tabs" role="group"></div>
+        <button type="button" id="addSubject" class="plus" data-i18n="addSubject"></button>
       </div>
+      <div class="grid">
+        <label><span data-i18n="scheduleLabel"></span>
+          <input type="text" id="label" maxlength="60" placeholder="STUDY-001 / 9001-0005" autocomplete="off">
+          <small id="labelNote" class="bad-text"></small>
+        </label>
+        <label><span><span data-i18n="anchorDate"></span> <span id="anchorDay"></span></span>
+          <input type="date" id="anchorDate" min="1990-01-01" max="2199-12-31">
+          <small id="anchorRead"></small>
+        </label>
+        <div class="end">
+          <button type="button" id="finderOpen" data-i18n="finder" aria-expanded="false" aria-controls="finder"></button>
+          <button type="button" id="removeSubject" class="ghost danger" data-i18n="removeSubject"></button>
+        </div>
+      </div>
+      <div id="finder" class="panel" hidden>
+        <p class="muted" data-i18n="finderHint"></p>
+        <div class="tools">
+          <label class="inline"><span data-i18n="finderFrom"></span><input type="date" id="finderFrom" min="1990-01-01" max="2199-12-31"></label>
+          <label class="inline"><span data-i18n="finderDays"></span>
+            <select id="finderDays"><option>28</option><option selected>42</option><option>91</option></select></label>
+        </div>
+        <div id="finderOut" class="finder"></div>
+      </div>
+    </section>
+
+    <section id="tiles" class="tiles" aria-live="off"></section>
+
+    <section class="card" id="visualCard">
+      <div class="toolbar">
+        <h2 data-i18n="visual"></h2>
+        <div class="seg no-print" role="group">
+          <button type="button" data-view="timeline" data-i18n="view_timeline"></button>
+          <button type="button" data-view="calendar" data-i18n="view_calendar"></button>
+        </div>
+      </div>
+      <div id="visual" class="visual"></div>
+      <div id="legend" class="legend"></div>
     </section>
 
     <section class="card">
       <div class="toolbar no-print">
-        <h2 data-i18n="schedule"></h2>
+        <div><h2 data-i18n="schedule"></h2><p class="hint" data-i18n="scheduleHint"></p></div>
         <div class="tools">
-          <label class="inline"><span data-i18n="template"></span>
-            <select id="template">
-              <option value="onc" data-i18n="tpl_onc"></option>
-              <option value="fixed" data-i18n="tpl_fixed"></option>
-              <option value="blank" data-i18n="tpl_blank"></option>
-            </select>
-          </label>
-          <button type="button" id="loadTemplate" data-i18n="load"></button>
-          <button type="button" id="addVisit" data-i18n="addVisit"></button>
-          <button type="button" id="addRepeat" data-i18n="addRepeat"></button>
-          <button type="button" id="saveJson" data-i18n="saveJson"></button>
+          <button type="button" id="undo"><span aria-hidden="true">↶</span> <span data-i18n="undo"></span></button>
           <button type="button" id="openJson" data-i18n="openJson"></button>
+          <button type="button" id="saveJson" data-i18n="saveJson"></button>
           <input type="file" id="fileInput" accept=".json,application/json" hidden>
-          <button type="button" id="clearAll" class="ghost" data-i18n="clear"></button>
         </div>
       </div>
-      <h2 class="print-only" id="printTitle"></h2>
+      <div class="tools second no-print">
+        <button type="button" id="addVisit" class="primary plus" data-i18n="addVisit"></button>
+        <button type="button" id="addRepeat" class="plus" data-i18n="addRepeat" aria-expanded="false" aria-controls="repeatPanel"></button>
+        <button type="button" id="pasteOpen" data-i18n="paste" aria-expanded="false" aria-controls="pastePanel"></button>
+        <span class="gap"></span>
+        <label class="inline"><span data-i18n="template"></span>
+          <select id="template">
+            <option value="onc" data-i18n="tpl_onc"></option>
+            <option value="fixed" data-i18n="tpl_fixed"></option>
+            <option value="followup" data-i18n="tpl_followup"></option>
+          </select>
+        </label>
+        <button type="button" id="loadTemplate" data-i18n="load"></button>
+        <button type="button" id="clearAll" class="ghost danger" data-i18n="clear"></button>
+      </div>
 
-      <form id="repeatPanel" class="repeat no-print" hidden>
+      <form id="repeatPanel" class="panel no-print" hidden>
         <h3 data-i18n="rep_title"></h3>
         <div class="grid">
           <label><span data-i18n="rep_pattern"></span><input type="text" id="repPattern" value="C{n}D1"></label>
           <label><span data-i18n="rep_start"></span><input type="number" id="repStart" value="2" min="0"></label>
           <label><span data-i18n="rep_count"></span><input type="number" id="repCount" value="4" min="1" max="60"></label>
-          <label><span data-i18n="rep_interval"></span><input type="number" id="repInterval" value="21" min="1"></label>
-          <label><span>−</span><input type="number" id="repMinus" value="3" min="0"></label>
-          <label><span>+</span><input type="number" id="repPlus" value="3" min="0"></label>
+          <label><span data-i18n="rep_interval"></span>
+            <span class="pair"><input type="number" id="repInterval" value="21" min="1" max="2000">
+              <select id="repUnit"><option value="d" data-i18n="every_d"></option><option value="w" data-i18n="every_w"></option><option value="m" data-i18n="every_m"></option></select></span></label>
+          <label><span data-i18n="col_minus"></span><input type="number" id="repMinus" value="3" min="0"></label>
+          <label><span data-i18n="col_plus"></span><input type="number" id="repPlus" value="3" min="0"></label>
           <label class="check wide"><input type="checkbox" id="repChain" checked> <span data-i18n="rep_chain"></span></label>
           <label id="repRefWrap"><span data-i18n="rep_first"></span><select id="repRef"></select></label>
           <label id="repFirstDayWrap" hidden><span data-i18n="rep_firstDay"></span><input type="number" id="repFirstDay" value="8"></label>
         </div>
-        <div class="actions">
+        <div class="tools">
           <button type="submit" class="primary" data-i18n="rep_add"></button>
           <button type="button" id="repCancel" class="ghost" data-i18n="cancel"></button>
+        </div>
+      </form>
+
+      <form id="pastePanel" class="panel no-print" hidden>
+        <h3 data-i18n="paste_title"></h3>
+        <label><small data-i18n="paste_hint"></small>
+          <textarea id="pasteText" rows="6" spellcheck="false" placeholder="Week 4&#9;Day 29&#9;±3"></textarea></label>
+        <div class="tools">
+          <button type="submit" class="primary" data-i18n="paste_add"></button>
+          <button type="button" id="pasteCancel" class="ghost" data-i18n="cancel"></button>
         </div>
       </form>
 
       <div class="table-wrap">
         <table id="table">
           <thead>
+            <tr class="groups">
+              <td></td>
+              <th colspan="5" scope="colgroup" data-i18n="group_plan"></th>
+              <th colspan="3" scope="colgroup" class="g-calc" data-i18n="group_calc"></th>
+              <th colspan="2" scope="colgroup" data-i18n="group_done"></th>
+              <td class="no-print"></td>
+            </tr>
             <tr>
-              <th>#</th>
+              <th class="num">#</th>
               <th data-i18n="col_visit"></th>
               <th data-i18n="col_ref"></th>
-              <th class="num" data-i18n="col_day"></th>
+              <th data-i18n="col_day"></th>
               <th class="num" data-i18n="col_minus"></th>
               <th class="num" data-i18n="col_plus"></th>
-              <th data-i18n="col_target"></th>
-              <th data-i18n="col_window"></th>
-              <th data-i18n="col_suggested"></th>
+              <th class="c-calc" data-i18n="col_target"></th>
+              <th class="c-calc" data-i18n="col_window"></th>
+              <th class="c-calc" data-i18n="col_suggested"></th>
               <th data-i18n="col_actual"></th>
               <th data-i18n="col_status"></th>
               <th class="no-print"></th>
@@ -121,11 +180,60 @@
         <p id="empty" class="empty" data-i18n="empty" hidden></p>
       </div>
 
-      <div class="exports no-print">
+      <div class="tools exports no-print">
         <button type="button" id="exportCsv" data-i18n="exportCsv"></button>
         <button type="button" id="exportIcs" data-i18n="exportIcs"></button>
+        <label class="inline"><span data-i18n="csvReminder"></span><select id="reminder"></select></label>
         <button type="button" id="print" data-i18n="print"></button>
-        <span id="toast" role="status" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <section class="card no-print" id="agendaCard">
+      <div class="toolbar">
+        <h2 data-i18n="agenda"></h2>
+        <div class="tools">
+          <label class="inline"><span data-i18n="agendaPeriod"></span><select id="agendaWeeks"></select></label>
+          <button type="button" id="agendaCsv" data-i18n="agendaCsv"></button>
+          <button type="button" id="agendaIcs" data-i18n="agendaIcs"></button>
+        </div>
+      </div>
+      <div id="agenda"></div>
+    </section>
+
+    <section class="card no-print">
+      <div class="toolbar"><div><h2 data-i18n="settings"></h2><p class="hint" data-i18n="settingsHint"></p></div></div>
+      <div class="grid">
+        <label><span data-i18n="anchorLabel"></span>
+          <input type="text" id="anchorLabel" maxlength="40" placeholder="C1D1">
+          <small data-i18n="anchorHint"></small>
+        </label>
+        <label><span data-i18n="convention"></span>
+          <select id="convention">
+            <option value="day1" data-i18n="conv_day1"></option>
+            <option value="day0" data-i18n="conv_day0"></option>
+          </select>
+        </label>
+        <label><span data-i18n="chainFrom"></span>
+          <select id="chainFrom">
+            <option value="target" data-i18n="chain_target"></option>
+            <option value="suggested" data-i18n="chain_suggested"></option>
+          </select>
+        </label>
+        <label><span data-i18n="prefer"></span>
+          <select id="prefer">
+            <option value="earlier" data-i18n="prefer_earlier"></option>
+            <option value="later" data-i18n="prefer_later"></option>
+          </select>
+        </label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="saturdayWorking"> <span data-i18n="saturday"></span></label>
+          <label class="check"><input type="checkbox" id="avoidHalf"> <span data-i18n="avoidHalf"></span></label>
+        </div>
+        <label class="wide"><span data-i18n="closures"></span>
+          <textarea id="closures" rows="3" spellcheck="false"></textarea>
+          <small data-i18n="closuresHint"></small>
+          <small id="closuresBad" class="bad-text" role="status"></small>
+        </label>
       </div>
     </section>
 
@@ -137,14 +245,20 @@
 
     <footer>
       <p data-i18n="disclaimer"></p>
-      <p><a href="https://github.com/ardaguerel/visit-window-calculator" data-i18n="source"></a> · MIT</p>
+      <p class="print-only" id="printNote"></p>
+      <p class="no-print"><a href="https://github.com/ardaguerel/visit-window-calculator" data-i18n="source"></a> · MIT</p>
     </footer>
   </main>
 
+  <div id="tip" class="tip" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
   <script src="js/holidays-tr.js"></script>
   <script src="js/schedule.js"></script>
+  <script src="js/state.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/templates.js"></script>
+  <script src="js/visuals.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

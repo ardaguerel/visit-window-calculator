@@ -17,7 +17,7 @@ window.VWC_TEMPLATES = {
     }
     v.push({ id: 'eot', name: 'End of treatment', ref: prev, day: 21, minus: 0, plus: 7 });
     v.push({ id: 'sfu', name: 'Safety follow-up (30 d)', ref: 'eot', day: 30, minus: 7, plus: 7 });
-    return v.map(function (x) { x.actual = ''; return x; });
+    return v.map(function (x) { x.unit = 'd'; return x; });
   },
 
   fixed: function () {
@@ -27,7 +27,19 @@ window.VWC_TEMPLATES = {
       ['Week 24', 169, 7, 7], ['Week 52 / EoS', 365, 14, 14]
     ];
     return rows.map(function (r, i) {
-      return { id: 'f' + i, name: r[0], ref: 'anchor', day: r[1], minus: r[2], plus: r[3], actual: '' };
+      return { id: 'f' + i, name: r[0], ref: 'anchor', day: r[1], unit: 'd', minus: r[2], plus: r[3] };
+    });
+  },
+
+  followup: function () {
+    var rows = [
+      ['Screening', 'anchor', -21, 'd', 0, 20], ['Infusion', 'anchor', 1, 'd', 0, 0], ['Day 7', 'g1', 6, 'd', 1, 1],
+      ['Day 14', 'g1', 13, 'd', 2, 2], ['Day 28', 'g1', 27, 'd', 3, 3], ['Month 3', 'g1', 3, 'm', 7, 7],
+      ['Month 6', 'g1', 6, 'm', 14, 14], ['Month 9', 'g1', 9, 'm', 14, 14], ['Month 12', 'g1', 12, 'm', 14, 14],
+      ['Month 18', 'g1', 18, 'm', 28, 28], ['Month 24', 'g1', 24, 'm', 28, 28]
+    ];
+    return rows.map(function (r, i) {
+      return { id: 'g' + i, name: r[0], ref: r[1], day: r[2], unit: r[3], minus: r[4], plus: r[5] };
     });
   }
 };

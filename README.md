@@ -12,30 +12,47 @@ Coordinators usually plan visits by hand from the protocol's Schedule of Assessm
 
 ## Features
 
-- **Two ways to define a visit:** a protocol study day (e.g. *Day 29 ±3*) or an interval after another visit (e.g. *C2D1 = 21 days after C1D1 ±3*).
-- **Chained cycles follow real dates:** once you enter the actual date of a visit, every visit counted from it moves with it, as in oncology cycles.
-- **Study-day numbering:** *anchor = Day 1, no Day 0* (the usual convention) or *anchor = Day 0*.
-- **Suggested date:** the nearest working day inside the window, skipping weekends, Turkish public holidays and your own site closures. On a tie, the earlier or later date is preferred, as set. Saturday can be marked as a working day.
-- **Flags:**
-  - the window contains no working day
-  - the visit falls on a half day (arife, 28 October)
-  - the actual date is out of window, with the number of days early or late
-  - the date is in a year with no Bayram data loaded
-- **Repeating visits:** generate e.g. C2D1…C8D1 every 21 days in one step.
-- **Export:** CSV (semicolon-separated, opens directly in Excel with Turkish settings), calendar (.ics) and print. Enter the study and subject number as the label before the calendar export: events are recognised by label and visit, so exporting again after a change is meant to update them. How an import treats existing events depends on the calendar program. Events exported before this change are not recognised; delete them first.
-- **Save and reopen schedules** as JSON files; the last schedule is kept in the browser.
-- **Interface:** English and Turkish, light and dark mode.
+**Plan**
+
+- **Two ways to define a visit:** a protocol study day (e.g. *Day 29 ±3*) or an interval after another visit (e.g. *C2D1 = 21 days after C1D1 ±3*), in days, weeks or calendar months.
+- **Chained cycles follow real dates:** once you enter the actual date of a visit, every visit counted from it moves with it. Until then, later visits count from the target date or, if you choose so, from the suggested date.
+- **Study-day numbering:** the start date is *Day 1, with no Day 0* (the usual convention) or *Day 0*.
+- **Suggested date:** the nearest working day inside the window, skipping weekends, Turkish public holidays and your own site closures. Half days can be avoided when the window allows, and Saturday can be a working day.
+- **Find a start date:** tries each working day as the start date and shows how many visits would move, fall on a half day or have no working day at all.
+- **Quick entry:** paste a visit table from Excel (name, day, window), add repeating visits in one step, or start from an example.
+
+**Follow**
+
+- **Several participants on one schedule,** each with their own start date and visit dates.
+- **Upcoming visits of all participants** for the next 2 to 26 weeks, with days that hold more than one visit and windows that closed without a date.
+- **Timeline and month calendar** of windows, visits, holidays and closures.
+- **Flags:** no working day in the window, half day, out of window (days early or late), window open or closed, date on a non-working day, date in the future, visit before the one it counts from, year without Bayram data.
+- **Not done:** a missed visit is marked and leaves the counts and the calendar file.
+
+**Share**
+
+- **Calendar file (.ics)** for one or all participants, with an optional reminder.
+- **CSV** (semicolon-separated, opens directly in Excel with Turkish settings) and a **print** layout (A4 landscape).
+- **Save and reopen** as a JSON file; files from version 1 open too. The last schedule is kept in the browser.
+- **Undo**, English and Turkish, and a light, dark or automatic appearance.
+
+### Calendar events
+
+Give each participant a study / participant number before the export. Events are recognised by this number and the visit, so importing a later file updates them. This was tried in Outlook in December 2026: a moved visit moved. Other calendar programs may add a second event instead. Reminders and the file for all participants have not been tried in Outlook yet. A visit that you delete or mark as not done stays in your calendar until you delete it there.
 
 ## Use
 
 Open the live page, or download the repository and open `index.html`. No build step.
 
-1. Set the **anchor date** (randomisation, first dose or C1D1) and the day-numbering convention.
-2. Load an example template or add visits. For each visit, choose what it is relative to and enter the day or interval and the window (− / +).
-3. Enter actual dates as visits happen; later chained visits recalculate.
-4. Add site closures (administrative leave, inventory days, PI absence) one date per line.
+1. Enter the **study / participant number** and the **start date** (randomisation, first dose or C1D1).
+2. Use an example, paste a table from Excel or add visits. For each visit, choose what it is counted from, then enter the study day or interval and the days allowed before and after.
+3. Check the numbering of the start date and add the **days the site is closed**, one entry per line: `15.03.2027` or `15.03.2027 - 19.03.2027 inventory`. Lines that cannot be read are listed.
+4. Enter the **date done** as visits happen; later chained visits recalculate.
+5. Use **Add participant** for the next person on the same schedule.
 
-Do not enter patient names or other identifiers: the label field is for the study and subject number only.
+Date fields follow the language of your browser (day or month first); the page writes the date it has read below each field.
+
+Do not enter patient names or other identifiers: use the study and participant number only. The last schedule stays in the browser; on a shared computer, save it as a file and use *Delete my data from this browser*.
 
 ## Holiday data
 
@@ -52,13 +69,15 @@ Dates outside the loaded years are still checked for weekends and fixed holidays
 node --test
 ```
 
-The date logic (`js/schedule.js`) is free of DOM code and covered by tests. They run on every push via GitHub Actions. Dates are handled as whole UTC days, so results do not depend on the user's time zone.
+The date logic (`js/schedule.js`) and the reader for saved data (`js/state.js`) are free of DOM code and covered by tests. They run on every push via GitHub Actions. Dates are handled as whole UTC days, so results do not depend on the user's time zone.
 
 ```
 index.html          page
 css/style.css       styles (light/dark, print)
 js/holidays-tr.js   Turkish public holidays
 js/schedule.js      window logic, CSV and ICS export
+js/state.js         saved data: defaults, version 1 and 2 files
+js/visuals.js       timeline and month calendar
 js/i18n.js          English and Turkish strings
 js/templates.js     example schedules (synthetic)
 js/app.js           page logic
