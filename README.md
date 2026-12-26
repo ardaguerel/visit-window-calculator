@@ -22,7 +22,7 @@ Coordinators usually plan visits by hand from the protocol's Schedule of Assessm
   - the actual date is out of window, with the number of days early or late
   - the date is in a year with no Bayram data loaded
 - **Repeating visits:** generate e.g. C2D1…C8D1 every 21 days in one step.
-- **Export:** CSV (semicolon-separated, opens directly in Excel with Turkish settings), calendar (.ics) and print.
+- **Export:** CSV (semicolon-separated, opens directly in Excel with Turkish settings), calendar (.ics) and print. Enter the study and subject number as the label before the calendar export: events are recognised by label and visit, so exporting again after a change is meant to update them. How an import treats existing events depends on the calendar program. Events exported before this change are not recognised; delete them first.
 - **Save and reopen schedules** as JSON files; the last schedule is kept in the browser.
 - **Interface:** English and Turkish, light and dark mode.
 
@@ -42,9 +42,9 @@ Do not enter patient names or other identifiers: the label field is for the stud
 `js/holidays-tr.js` holds:
 
 - **Fixed holidays:** set by Law No. 2429; applied to every year.
-- **Ramazan and Kurban Bayramı:** taken from the Diyanet İşleri Başkanlığı *Dinî Günler* calendar. Currently loaded for **2025–2027**.
+- **Ramazan and Kurban Bayramı:** taken from the Diyanet İşleri Başkanlığı *Dinî Günler* calendar. Currently loaded for **2025–2029**.
 
-Dates outside the loaded years are still checked for weekends and fixed holidays, and the page warns that Bayram dates are missing. To add a year, add its two entries to `RELIGIOUS` and extend `COVERED`. Administrative leave (*idari izin*) is not a statutory holiday and is not included; add it as a site closure.
+Dates outside the loaded years are still checked for weekends and fixed holidays, and the page warns that Bayram dates are missing. The dates come from `data/holidays-tr.csv` in [clinical-research-calendar](https://github.com/ardaguerel/clinical-research-calendar), which also holds the source of each year; its `sync_holidays.py` writes them here. Without it, add the year to `RELIGIOUS` and extend `COVERED`. Administrative leave (*idari izin*) is not a statutory holiday and is not included; add it as a site closure.
 
 ## Development
 

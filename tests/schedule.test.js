@@ -62,6 +62,21 @@ test('religious holiday is avoided (Ramazan Bayramı 2027-03-09..11)', () => {
   assert.ok(r.flags.includes('halfDay'));
 });
 
+test('every loaded year has both feasts, and a week 60 visit in 2028 is covered', () => {
+  const H = V.holidays;
+  for (let y = H.covered.from; y <= H.covered.to; y++) {
+    assert.equal(H.list(y).filter((h) => /Feast.* day \d/.test(h.en)).length, 7, String(y));
+  }
+  const [r] = V.compute([visit({ day: 420, minus: 7, plus: 7 })], Object.assign({}, base, { anchorDate: '2027-01-04' }));
+  assert.equal(r.target, '2028-02-27');
+  assert.ok(!r.flags.includes('holidaysUnknown'));
+  assert.equal(r.suggested, '2028-02-25');
+});
+
+test('23 April 2029 is a full holiday although it is also an arefe', () => {
+  assert.equal(V.dayInfo('2029-04-23', base).reason, 'holiday');
+});
+
 test('fixed holiday is avoided (29 October)', () => {
   const info = V.dayInfo('2027-10-29', base);
   assert.equal(info.reason, 'holiday');
@@ -112,7 +127,7 @@ test('reference to a later or unknown visit is rejected', () => {
 });
 
 test('dates beyond the loaded holiday years are flagged', () => {
-  const [r] = V.compute([visit({ day: 1 })], Object.assign({}, base, { anchorDate: '2028-06-01' }));
+  const [r] = V.compute([visit({ day: 1 })], Object.assign({}, base, { anchorDate: (V.holidays.covered.to + 1) + '-06-01' }));
   assert.ok(r.flags.includes('holidaysUnknown'));
 });
 
@@ -136,6 +151,22 @@ test('ICS export is well formed', () => {
   assert.ok(ics.includes('DTEND;VALUE=DATE:20270105'));
   assert.ok(ics.includes('Screening\\, visit\\; 1'));
   assert.ok(ics.split('\r\n').every((l) => Buffer.byteLength(l) <= 75));
+});
+
+test('ICS: a moved visit keeps its UID, another subject or visit gets its own', () => {
+  const vs = [visit({ id: 'c1d1', day: 1 }), visit({ id: 'c2d1', day: 22, minus: 3, plus: 3 })];
+  const uids = (anchorDate, label) => V.toIcs(V.compute(vs, Object.assign({}, base, { anchorDate })), { label, anchorDate }).match(/^UID:.*$/gm);
+  const a = uids('2027-01-04', 'STUDY-001 / 0005');
+  assert.deepEqual(uids('2027-01-05', ' study-001 /  0005'), a);
+  const all = a.concat(uids('2027-01-04', 'STUDY-001 / 0006'), uids('2027-01-04', ''), uids('2027-01-05', ''));
+  assert.equal(new Set(all).size, 8);
+  assert.ok(!a.join().includes('0005'));
+});
+
+test('ICS: a later export has a higher SEQUENCE', () => {
+  const res = V.compute([visit()], base), seq = (o) => +V.toIcs(res, o).match(/SEQUENCE:(\d+)/)[1];
+  assert.equal(seq({ sequence: 7 }), 7);
+  assert.ok(seq({}) > 29000000 && seq({}) < 2147483647);
 });
 
 test('CSV export escapes separators and has a BOM', () => {

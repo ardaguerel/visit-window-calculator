@@ -202,11 +202,30 @@
     return out.join('\r\n');
   }
 
+  /** Short fixed code for a text (cyrb53). */
+  function hash(s) {
+    var a = 0xdeadbeef, b = 0x41c6ce57;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677);
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+
   /**
    * One all-day event per visit on the actual date if entered, otherwise the suggested date.
-   * opts: {label, describe(r) -> string, stamp: 'YYYYMMDDTHHMMSSZ'}
+   * opts: {label, anchorDate, describe(r) -> string, stamp: 'YYYYMMDDTHHMMSSZ', sequence}
+   *
+   * The UID tells a calendar which event it is. It is made from the label (study and subject) and the
+   * visit, never from the visit date: a visit that moves keeps its UID, and two subjects never share one.
+   * Without a label the anchor date takes its place. SEQUENCE grows with time, so the newest file wins.
    */
   function toIcs(results, opts) {
+    var label = String(opts.label || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    var schedule = hash(label ? 'label:' + label : 'anchor:' + (opts.anchorDate || ''));
+    var sequence = opts.sequence == null ? Math.floor(Date.now() / 60000) : opts.sequence;
     var stamp = opts.stamp || new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//visit-window-calculator//EN', 'CALSCALE:GREGORIAN'];
     results.forEach(function (r) {
@@ -215,7 +234,8 @@
       var start = d.replace(/-/g, '');
       var end = addDays(d, 1).replace(/-/g, '');
       lines.push('BEGIN:VEVENT');
-      lines.push('UID:' + r.id + '-' + start + '@visit-window-calculator');
+      lines.push('UID:' + schedule + '-' + hash(r.id) + '@visit-window-calculator');
+      lines.push('SEQUENCE:' + sequence);
       lines.push('DTSTAMP:' + stamp);
       lines.push('DTSTART;VALUE=DATE:' + start);
       lines.push('DTEND;VALUE=DATE:' + end);

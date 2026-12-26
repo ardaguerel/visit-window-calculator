@@ -10,16 +10,14 @@
  * Government-declared administrative leave (idari izin) is NOT included: it is not a
  * statutory holiday and may not apply to private sites. Add it as a site closure.
  *
- * To add a year: append its religious holidays to RELIGIOUS below, then extend
- * COVERED. Keep entries verified against the Diyanet calendar.
+ * The religious holidays below are written by sync_holidays.py in the clinical-research-calendar
+ * repository, from its data/holidays-tr.csv. Without it: add the year to RELIGIOUS and extend COVERED.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.TR_HOLIDAYS = factory();
 }(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-
-  var COVERED = { from: 2025, to: 2027 };
 
   var FIXED = [
     { md: '01-01', type: 'full', en: "New Year's Day", tr: 'Yılbaşı' },
@@ -32,12 +30,18 @@
     { md: '10-29', type: 'full', en: 'Republic Day', tr: 'Cumhuriyet Bayramı' }
   ];
 
+  // [holidays-tr.csv: start] from clinical-research-calendar, written by its sync_holidays.py
+  var COVERED = { from: 2025, to: 2029, unconfirmed: [] };
+
   // [arefe, first day, number of days]
   var RELIGIOUS = {
     2025: { ramazan: ['2025-03-29', '2025-03-30', 3], kurban: ['2025-06-05', '2025-06-06', 4] },
     2026: { ramazan: ['2026-03-19', '2026-03-20', 3], kurban: ['2026-05-26', '2026-05-27', 4] },
-    2027: { ramazan: ['2027-03-08', '2027-03-09', 3], kurban: ['2027-05-15', '2027-05-16', 4] }
+    2027: { ramazan: ['2027-03-08', '2027-03-09', 3], kurban: ['2027-05-15', '2027-05-16', 4] },
+    2028: { ramazan: ['2028-02-25', '2028-02-26', 3], kurban: ['2028-05-04', '2028-05-05', 4] },
+    2029: { ramazan: ['2029-02-13', '2029-02-14', 3], kurban: ['2029-04-23', '2029-04-24', 4] }
   };
+  // [holidays-tr.csv: end]
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function addDays(iso, n) {
@@ -60,10 +64,11 @@
 
   /** Returns {type:'full'|'half', en, tr} or null for an ISO date (YYYY-MM-DD). */
   function lookup(iso) {
-    if (map[iso]) return map[iso];
-    var md = iso.slice(5);
+    var feast = map[iso], md = iso.slice(5);
+    if (feast && feast.type === 'full') return feast;
+    // a fixed full day outranks an arefe on the same date (23 April 2029)
     for (var i = 0; i < FIXED.length; i++) if (FIXED[i].md === md) return FIXED[i];
-    return null;
+    return feast || null;
   }
 
   /** True if religious holidays for the year of this date are loaded. */

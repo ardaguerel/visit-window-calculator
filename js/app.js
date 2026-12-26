@@ -45,7 +45,8 @@
     document.querySelectorAll('[data-lang]').forEach(function (b) {
       b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === state.lang));
     });
-    $('coverage').textContent = t('coverage', { from: HOL.covered.from, to: HOL.covered.to });
+    $('coverage').textContent = t('coverage', { from: HOL.covered.from, to: HOL.covered.to }) +
+      (HOL.covered.unconfirmed.length ? ' ' + t('coverageOpen', { years: HOL.covered.unconfirmed.join(', ') }) : '');
     document.querySelectorAll('.rowbtns [data-act]').forEach(function (b) { b.title = t(b.getAttribute('data-act')); });
   }
 
@@ -384,12 +385,14 @@
   $('exportIcs').addEventListener('click', function () {
     var ics = V.toIcs(results, {
       label: state.settings.label,
+      anchorDate: state.settings.anchorDate,
       describe: function (r) {
         if (!r.target) return statusPlain(r);
         return t('ics_desc', { target: fmt(r.target, false), earliest: fmt(r.earliest, false), latest: fmt(r.latest, false) }) + ' ' + statusPlain(r);
       }
     });
     download(baseName() + '.ics', ics, 'text/calendar;charset=utf-8');
+    if (!(state.settings.label || '').trim()) toast(t('icsNoLabel'));
   });
   $('print').addEventListener('click', function () { window.print(); });
 
@@ -397,7 +400,7 @@
   function toast(msg) {
     $('toast').textContent = msg;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { $('toast').textContent = ''; }, 3500);
+    toastTimer = setTimeout(function () { $('toast').textContent = ''; }, Math.max(3500, msg.length * 70));
   }
 
   // language
