@@ -42,7 +42,9 @@ Give each participant a study / participant number before the export. Events are
 
 ## Use
 
-Open the live page, or download the repository and open `index.html`. No build step.
+Open the live page, or use **Download as one file** at the bottom of it. The downloaded HTML file (also in `share/`) holds the whole tool: double-click it and it works in the browser, without an internet connection.
+
+A downloaded file does not update itself. Its **version and date** are in the file name and at the top and bottom of the page; *See the latest version online* opens the live page for comparison. The live page and a downloaded file keep separate schedules: use **Save to file** in one and **Open file** in the other to move yours.
 
 1. Enter the **study / participant number** and the **start date** (randomisation, first dose or C1D1).
 2. Use an example, paste a table from Excel or add visits. For each visit, choose what it is counted from, then enter the study day or interval and the days allowed before and after.
@@ -63,24 +65,36 @@ Do not enter patient names or other identifiers: use the study and participant n
 
 Dates outside the loaded years are still checked for weekends and fixed holidays, and the page warns that Bayram dates are missing. The dates come from `data/holidays-tr.csv` in [clinical-research-calendar](https://github.com/ardaguerel/clinical-research-calendar), which also holds the source of each year; its `sync_holidays.py` writes them here. Without it, add the year to `RELIGIOUS` and extend `COVERED`. Administrative leave (*idari izin*) is not a statutory holiday and is not included; add it as a site closure.
 
+## Versions
+
+- **2.1.0** (2026-12-29): one-file version for offline use; version and date shown on the page and on prints. Opened as a file, the page keeps a second copy of the schedule in the browser, because Chrome sometimes lost the last change there.
+- **2.0.0** (2026-12-26): several participants, timeline and month calendar, start date finder, paste from Excel, weeks and months, undo, dark appearance.
+
 ## Development
 
 ```
 node --test
+node tools/build-single-file.js
 ```
+
+For a release, change the number and date in `js/version.js` and the number in `package.json`, add a line under *Versions* and run the second command, which writes the file in `share/`. A test fails if that file no longer matches the sources.
 
 The date logic (`js/schedule.js`) and the reader for saved data (`js/state.js`) are free of DOM code and covered by tests. They run on every push via GitHub Actions. Dates are handled as whole UTC days, so results do not depend on the user's time zone.
 
 ```
 index.html          page
 css/style.css       styles (light/dark, print)
+js/version.js       version number and date
 js/holidays-tr.js   Turkish public holidays
 js/schedule.js      window logic, CSV and ICS export
 js/state.js         saved data: defaults, version 1 and 2 files
+js/keep.js          second copy of the saved data when opened as a file
 js/visuals.js       timeline and month calendar
 js/i18n.js          English and Turkish strings
 js/templates.js     example schedules (synthetic)
 js/app.js           page logic
+tools/              builds the one-file version
+share/              one-file version
 tests/              node:test unit tests
 ```
 

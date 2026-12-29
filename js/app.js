@@ -1,7 +1,7 @@
 /* Page logic: state, rendering, import/export. Dates: schedule.js. Saved data: state.js. Drawings: visuals.js. */
 (function () {
   'use strict';
-  var V = window.VWC, S = window.VWC_STATE, VIEW = window.VWC_VIEW, I18N = window.VWC_I18N, TPL = window.VWC_TEMPLATES, HOL = V.holidays;
+  var V = window.VWC, S = window.VWC_STATE, VIEW = window.VWC_VIEW, I18N = window.VWC_I18N, TPL = window.VWC_TEMPLATES, HOL = V.holidays, VERSION = window.VWC_VERSION, KEEP = window.VWC_KEEP;
   var STORE = 'vwc.state.v2', OLD_STORE = 'vwc.state.v1', PREFS = 'vwc.prefs.v1';
   var AGENDA_WEEKS = [2, 4, 8, 12, 26], REMINDERS = [0, 1, 2, 3, 7];
   var $ = function (id) { return document.getElementById(id); };
@@ -25,17 +25,25 @@
     lang: (first && first.lang) || ((navigator.language || '').toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en'),
     view: 'timeline', agendaWeeks: 4, theme: 'auto'
   }, stored(PREFS));
-  if (!I18N[prefs.lang]) prefs.lang = 'en';
-  if (['auto', 'light', 'dark'].indexOf(prefs.theme) === -1) prefs.theme = 'auto';
-  if (AGENDA_WEEKS.indexOf(prefs.agendaWeeks) === -1) prefs.agendaWeeks = 4;
+  checkPrefs();
+  function checkPrefs() {
+    if (!I18N[prefs.lang]) prefs.lang = 'en';
+    if (['auto', 'light', 'dark'].indexOf(prefs.theme) === -1) prefs.theme = 'auto';
+    if (AGENDA_WEEKS.indexOf(prefs.agendaWeeks) === -1) prefs.agendaWeeks = 4;
+  }
 
-  var today = todayIso(), closures = { dates: [], notes: {}, bad: [] }, results = [], warned = false, written = null;
+  var today = todayIso(), closures = { dates: [], notes: {}, bad: [] }, results = [], warned = false;
+  // what the browser holds as far as this page knows; opening the page alone writes nothing
+  var written = JSON.stringify(state), writtenPrefs = JSON.stringify(prefs);
 
   function save() {
+    var now = JSON.stringify(state), nowPrefs = JSON.stringify(prefs);
+    if (now === written && nowPrefs === writtenPrefs) return;
+    written = now; writtenPrefs = nowPrefs;
+    KEEP.write(now, nowPrefs);
     try {
-      written = JSON.stringify(state);
-      localStorage.setItem(STORE, written);
-      localStorage.setItem(PREFS, JSON.stringify(prefs));
+      localStorage.setItem(STORE, now);
+      localStorage.setItem(PREFS, nowPrefs);
     } catch (e) { if (!warned) { warned = true; toast(t('noStore')); } }
   }
   function subject() { return state.subjects.find(function (s) { return s.id === state.current; }) || state.subjects[0]; }
@@ -80,12 +88,19 @@
     all('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
     all('[data-i18n-label]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-label'))); });
     all('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === prefs.lang)); });
+    var version = t('version', { number: VERSION.number, date: fmt(VERSION.date, false) });
+    $('version').textContent = $('versionFoot').textContent = version;
     $('coverage').textContent = t('coverage', { from: HOL.covered.from, to: HOL.covered.to }) +
       (HOL.covered.unconfirmed.length ? ' ' + t('coverageOpen', { years: HOL.covered.unconfirmed.join(', ') }) : '');
     options('agendaWeeks', AGENDA_WEEKS, prefs.agendaWeeks, function (n) { return t('weeks', { n: n }); });
     options('reminder', REMINDERS.indexOf(state.settings.reminder) === -1 ? REMINDERS.concat(state.settings.reminder) : REMINDERS,
       state.settings.reminder, function (n) { return n ? t('rem_n', { n: n }) : t('rem_0'); });
   }
+
+  // the one-file version carries its version and date in its name
+  var oneFile = 'visit-window-calculator-' + VERSION.number + '-' + VERSION.date + '.html';
+  $('download').href = 'share/' + oneFile;
+  $('download').download = oneFile;
 
   // ---------- light and dark ----------
   // index.html sets the theme before the first paint; this keeps it in step afterwards
@@ -345,7 +360,7 @@
     $('anchorRead').classList.toggle('bad-text', !a || !ai.working);
     $('closuresBad').textContent = closures.bad.length ? t('closuresBad', { lines: closures.bad.join(' | ') }) : '';
     $('printTitle').textContent = [subject().label.trim(), anchorName() + ': ' + fmt(a)].filter(Boolean).join(' · ');
-    $('printNote').textContent = t('printed', { date: fmt(today, false), from: HOL.covered.from, to: HOL.covered.to });
+    $('printNote').textContent = t('printed', { date: fmt(today, false), from: HOL.covered.from, to: HOL.covered.to }) + ' ' + $('version').textContent + '.';
     drawSubjects();
     drawTiles();
     drawVisual();
@@ -612,7 +627,7 @@
   $('wipe').addEventListener('click', function () {
     if (!confirm(t('confirmWipe'))) return;
     try { [STORE, OLD_STORE].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* nothing is stored */ }
-    past = []; lastTag = '';
+    past = []; lastTag = ''; written = null; // the empty schedule is written, so that other tabs drop theirs too
     state = defaultState();
     $('pasteText').value = '';
     drawAll();
@@ -762,10 +777,12 @@
   all('[data-lang]').forEach(function (b) {
     b.addEventListener('click', function () { prefs.lang = b.getAttribute('data-lang'); drawAll(); });
   });
-  window.addEventListener('storage', function (e) {
-    if (e.key !== STORE || !e.newValue || e.newValue === written) return;
+  window.addEventListener('storage', function (e) { if (e.key === STORE && e.newValue) adopt(e.newValue); });
+  KEEP.listen(adopt);
+  function adopt(text) {
+    if (text === written) return;
     var next = null;
-    try { next = S.read(JSON.parse(e.newValue)); } catch (x) { /* ignore */ }
+    try { next = S.read(JSON.parse(text)); } catch (x) { /* ignore */ }
     if (!next) return;
     // the chosen participant is each tab's own; without this check two tabs would answer each other for ever
     var mine = state.current;
@@ -774,11 +791,22 @@
     before();
     state = next;
     if (state.subjects.some(function (s) { return s.id === mine; })) state.current = mine;
+    written = JSON.stringify(state); // already saved by the other tab; writing it back could undo a newer change there
     applyI18n(); bindSettings(); renderRows();
     refresh();
     toast(t('otherTab'));
-  });
+  }
   document.addEventListener('visibilitychange', function () { if (!document.hidden && today !== todayIso()) refresh(); });
 
-  drawAll();
+  if (!KEEP.on) drawAll();
+  else KEEP.read(function (kept) {
+    try {
+      var next = kept && S.read(JSON.parse(kept.state));
+      if (next) {
+        state = next; written = JSON.stringify(state);
+        Object.assign(prefs, JSON.parse(kept.prefs)); checkPrefs(); writtenPrefs = JSON.stringify(prefs);
+      }
+    } catch (e) { /* the copy in localStorage is used */ }
+    drawAll();
+  });
 }());

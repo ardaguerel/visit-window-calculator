@@ -28,7 +28,7 @@
       </svg>
       <div class="ttl">
         <h1 data-i18n="title">Visit Window Calculator</h1>
-        <p class="sub" data-i18n="subtitle"></p>
+        <p class="sub"><span data-i18n="subtitle"></span> <span id="version" class="version"></span></p>
       </div>
       <div class="switches">
         <div class="switch" role="group" data-i18n-label="theme">
@@ -246,19 +246,24 @@
     <footer>
       <p data-i18n="disclaimer"></p>
       <p class="print-only" id="printNote"></p>
-      <p class="no-print"><a href="https://github.com/ardaguerel/visit-window-calculator" data-i18n="source"></a> · MIT</p>
+      <p class="no-print"><span id="versionFoot"></span> ·
+        <a id="download" class="only-web" data-i18n="download"></a>
+        <a class="only-single" href="https://ardaguerel.github.io/visit-window-calculator/" target="_blank" rel="noopener" data-i18n="latest"></a> ·
+        <a href="https://github.com/ardaguerel/visit-window-calculator" data-i18n="source"></a> · MIT</p>
     </footer>
   </main>
 
   <div id="tip" class="tip" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="js/version.js"></script>
   <script src="js/holidays-tr.js"></script>
   <script src="js/schedule.js"></script>
   <script src="js/state.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/templates.js"></script>
   <script src="js/visuals.js"></script>
+  <script src="js/keep.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

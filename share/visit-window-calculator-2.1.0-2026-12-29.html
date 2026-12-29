@@ -1,0 +1,2607 @@
+<!DOCTYPE html>
+<html lang="en" data-single>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visit Window Calculator</title>
+  <meta name="description" content="Plan clinical trial visit windows around weekends, Turkish public holidays and site closures. Runs in the browser; no data leaves your computer.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2314284b'/%3E%3Crect x='5' y='13' width='22' height='7' rx='3.5' fill='%235b9bf0'/%3E%3Ccircle cx='18' cy='16.5' r='5.5' fill='%23fff'/%3E%3C/svg%3E">
+  <script>
+    // before the first paint, so a dark page does not flash white
+    (function () {
+      var theme = 'auto';
+      try { theme = JSON.parse(localStorage.getItem('vwc.prefs.v1')).theme || 'auto'; } catch (e) { /* first visit */ }
+      if (theme !== 'light' && theme !== 'dark') theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', theme);
+    }());
+  </script>
+  <style>
+:root {
+  --bg: #edf1f8; --card: #ffffff; --soft: #f5f8fd; --head: #f0f4fb;
+  --text: #16203a; --muted: #53607a; --line: #d9e0ec; --input: #ffffff; --edge: #b9c4d8;
+  --accent: #1d5fd0; --accent-fill: #1d5fd0; --on-accent: #ffffff; --accent-soft: #e2ecfd;
+  --calc: #f0f5fe; --win: #a4c6fb; --win-in: #b9e4cb; --win-out: #f5c2bd;
+  --ok: #11683a;      --ok-bg: #dcf3e6;   --ok-mark: #168a4c;
+  --warn: #764a00;    --warn-bg: #fdedc8; --warn-mark: #d98a00;
+  --bad: #a31d16;     --bad-bg: #fbe2df;  --bad-mark: #cf3429;
+  --info: #1f4a91;    --info-bg: #e2ecfd; --live-mark: #0a7b89;
+  --weekend: #e9edf5; --holiday: #fbd3b0; --holiday-text: #8a4308; --closure: #d5cbf2;
+  --band: linear-gradient(105deg, #10234a 0%, #1a4390 60%, #1f6ad6 100%);
+  --radius: 14px; --shadow: 0 1px 2px rgba(20, 40, 85, .07), 0 6px 20px rgba(20, 40, 85, .06);
+  color-scheme: light;
+}
+/* dark steps are chosen for the dark surface, not turned over; print always uses the light set */
+@media screen {
+  :root[data-theme="dark"] {
+    --bg: #0a101c; --card: #131c2d; --soft: #1a2539; --head: #1a2539;
+    --text: #e8edf7; --muted: #a5b1c7; --line: #2a374f; --input: #0e1626; --edge: #46567a;
+    --accent: #85b4ff; --accent-fill: #2f6fdc; --accent-soft: #1b2f55;
+    --calc: #17233a; --win: #3a69b5; --win-in: #245c40; --win-out: #6e2f2c;
+    --ok: #7fdfab; --ok-bg: #123625; --ok-mark: #2fa869;
+    --warn: #f5c76b; --warn-bg: #3b2d0d; --warn-mark: #d99a26;
+    --bad: #ffa199; --bad-bg: #431a17; --bad-mark: #e0544a;
+    --info: #a9c8ff; --info-bg: #1b2f55; --live-mark: #2fb3c2;
+    --weekend: #1d2840; --holiday: #5b3a1d; --holiday-text: #f3b27c; --closure: #44387a;
+    --band: linear-gradient(105deg, #0d1830 0%, #14305f 60%, #1b4c96 100%);
+    --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+.wrap { max-width: 1480px; margin: 0 auto; padding: 0 20px; }
+
+.band { background: var(--band); color: #fff; padding: 18px 0; }
+.head { display: flex; align-items: center; gap: 16px; }
+.logo { width: 44px; height: 44px; flex-shrink: 0; }
+.ttl { flex: 1; min-width: 0; }
+h1 { margin: 0; font-size: 1.5rem; line-height: 1.2; }
+.sub { margin: 3px 0 0; color: #d5e0f2; font-size: .93rem; }
+.version { display: inline-block; margin-left: 4px; padding: 1px 9px; border-radius: 99px; background: rgba(255, 255, 255, .14); color: #fff; font-size: .8rem; white-space: nowrap; }
+h2 { font-size: 1.15rem; margin: 0 0 12px; letter-spacing: -.005em; }
+.hint { margin: 2px 0 0; color: var(--muted); font-size: .86rem; }
+h3 { font-size: 1rem; margin: 0 0 10px; }
+.switches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.switch { display: flex; padding: 3px; gap: 2px; background: rgba(255, 255, 255, .14); border-radius: 10px; }
+.switch button { background: transparent; color: #fff; border: 0; border-radius: 7px; padding: 4px 11px; font-weight: 600; font-size: .84rem; }
+.switch button:hover { background: rgba(255, 255, 255, .14); }
+.switch button[aria-pressed="true"] { background: #fff; color: #10234a; }
+.switch button:focus-visible { outline-color: #fff; }
+
+.privacy button { margin-left: 4px; font-size: inherit; }
+.privacy { margin: 14px 2px; color: var(--muted); font-size: .88rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin: 16px 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px 16px; align-items: start; }
+.grid .wide { grid-column: 1 / -1; }
+.grid .end { display: flex; gap: 8px; padding-top: 26px; }
+.end button, .tools button, .people button { white-space: nowrap; }
+label { display: flex; flex-direction: column; gap: 5px; font-size: .87rem; font-weight: 550; color: var(--text); }
+label small, label input, label select, label textarea { font-weight: 400; }
+label.check { flex-direction: row; align-items: center; gap: 8px; }
+input[type="checkbox"] { width: 17px; height: 17px; accent-color: var(--accent-fill); flex-shrink: 0; }
+label.inline { flex-direction: row; align-items: center; gap: 6px; max-width: 100%; }
+.checks { display: flex; flex-direction: column; gap: 8px; padding-top: 24px; }
+small { color: var(--muted); font-size: .79rem; }
+.bad-text { color: var(--bad); }
+.muted { color: var(--muted); font-size: .86rem; margin: 0 0 10px; }
+input, select, textarea { font: inherit; color: var(--text); background: var(--input); border: 1px solid var(--edge);
+  border-radius: 8px; padding: 6px 8px; min-width: 0; }
+input:hover, select:hover, textarea:hover { border-color: var(--muted); }
+input:disabled { opacity: .45; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+textarea { resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+button { font: inherit; font-size: .88rem; cursor: pointer; border-radius: 8px; padding: 6px 12px;
+  border: 1px solid var(--edge); background: var(--card); color: var(--text); }
+button:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-soft); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; font-weight: 600; }
+button.primary:hover:not(:disabled) { background: var(--accent-fill); filter: brightness(1.12); }
+button.plus::before { content: "+"; margin-right: 6px; font-weight: 700; }
+button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+button.danger:hover:not(:disabled) { color: var(--bad); border-color: var(--bad-mark); background: var(--bad-bg); }
+button.link { border: 0; padding: 0; background: none; color: var(--accent); text-align: left; }
+button.link:hover:not(:disabled) { text-decoration: underline; background: none; }
+
+.toolbar { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.toolbar h2 { margin: 0; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tools .gap { flex: 1; }
+.tools.second { margin-bottom: 12px; }
+.panel { border: 1px solid var(--line); background: var(--soft); border-radius: var(--radius); padding: 14px; margin: 14px 0; }
+.panel .tools { margin-top: 12px; }
+.pair { display: flex; gap: 4px; }
+.pair input { flex: 1; }
+
+/* participants */
+.people { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 14px; }
+.people h2 { margin: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { border-radius: 999px; padding: 5px 13px; display: flex; align-items: center; gap: 7px; }
+.tabs button[aria-pressed="true"] { background: var(--accent-fill); border-color: var(--accent-fill); color: #fff; font-weight: 600; }
+.count { background: var(--bad-bg); color: var(--bad); border-radius: 999px; font-size: .74rem; padding: 0 7px; line-height: 1.5; }
+
+/* tiles */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 14px 0; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tile > span { color: var(--muted); font-size: .85rem; font-weight: 550; display: flex; align-items: center; gap: 7px; }
+.ic { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+.tile strong { font-size: 1.55rem; line-height: 1.25; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile small { min-height: 1.3em; }
+.tile.main { background: var(--accent-soft); border-color: transparent; } .tile.main > span { color: var(--accent); }
+.tile.alert { background: var(--bad-bg); border-color: transparent; } .tile.alert > span { color: var(--bad); }
+.tile.live > span { color: var(--live-mark); }
+.tile.main small, .tile.alert small { color: var(--text); }
+.bar { display: block; height: 7px; border-radius: 4px; background: var(--weekend); margin-top: 6px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--ok-mark); border-radius: 4px; }
+
+/* drawings */
+.seg { display: flex; padding: 3px; gap: 2px; background: var(--weekend); border-radius: 10px; }
+.seg button { border: 0; border-radius: 7px; padding: 5px 14px; background: transparent; color: var(--muted); font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(10, 20, 45, .22); }
+.seg button:focus-visible { outline-offset: -2px; }
+.visual { overflow-x: auto; }
+.tl { display: block; font-size: 13px; }
+.tl text { fill: var(--text); }
+.tl .ax { fill: var(--muted); font-size: 12px; font-weight: 600; }
+.tl .hol { fill: var(--holiday-text); font-size: 11px; }
+.tl .nm { font-weight: 600; } .tl .iv { fill: var(--muted); text-anchor: end; font-size: 11.5px; }
+.tl .zebra { fill: var(--soft); }
+.tl .dt { text-anchor: end; fill: var(--muted); font-variant-numeric: tabular-nums; }
+.tl .grid { stroke: var(--line); }
+.tl .today { stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.bg-weekend { fill: var(--weekend); } .bg-holiday { fill: var(--holiday); } .bg-closure { fill: var(--closure); }
+.tl .hit { fill: transparent; }
+.tl .row:hover .hit, .tl .row:focus-visible .hit { fill: var(--accent); fill-opacity: .13; }
+.tl .row:focus-visible { outline: none; }
+.tl .row:focus-visible .hit { stroke: var(--accent); }
+.tl .win { fill: var(--win); } .tl .k-in .win { fill: var(--win-in); } .tl .k-out .win { fill: var(--win-out); }
+.tl .tgt { stroke: var(--accent); stroke-width: 2; stroke-linecap: round; }
+.tl .k-skip { opacity: .5; }
+.tl .k-skip .win { fill: var(--edge); }
+.k-skip .nm { text-decoration: line-through; }
+.m-in circle, .m-out .f, .m-none rect, .m-plan circle { stroke: var(--card); stroke-width: 2; paint-order: stroke; }
+.m-in circle { fill: var(--ok-mark); } .m-out .f { fill: var(--bad-mark); } .m-none rect { fill: var(--bad-mark); }
+.m-in path, .m-out path:not(.f), .m-none path { stroke: #fff; stroke-width: 1.8; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.m-plan circle { fill: var(--card); stroke: var(--accent); stroke-width: 3; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; color: var(--muted); font-size: .82rem; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 16px; height: 12px; border-radius: 3px; display: inline-block; }
+.sw.win { background: var(--win); } .sw.weekend { background: var(--weekend); box-shadow: inset 0 0 0 1px var(--line); }
+.sw.holiday { background: var(--holiday); } .sw.closure { background: var(--closure); }
+.sw.tgt { width: 2px; height: 14px; background: var(--accent); } .sw.half { background: linear-gradient(135deg, var(--soft) 50%, var(--holiday) 50%); box-shadow: inset 0 0 0 1px var(--line); }
+.sw.today { width: 0; height: 14px; border-left: 2px dashed var(--muted); border-radius: 0; }
+.sw.plan { background: var(--accent-fill); } .sw.in { background: var(--ok-mark); } .sw.out { background: var(--bad-mark); }
+
+.months { display: grid; grid-template-columns: repeat(auto-fill, minmax(310px, 1fr)); gap: 18px 24px; }
+.month h3 { margin: 0 0 6px; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; }
+.wd { font-size: .74rem; color: var(--muted); text-align: center; }
+.day { min-height: 42px; border-radius: 6px; padding: 2px 3px; font-size: .8rem; display: flex; flex-direction: column; background: var(--soft); min-width: 0; }
+.day b { font-weight: 400; }
+.day i { font-style: normal; font-weight: 600; font-size: .7rem; line-height: 1.15; overflow: hidden; letter-spacing: -.02em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.day.weekend { background: var(--weekend); color: var(--muted); }
+.day.holiday { background: var(--holiday); }
+.day.half { background: linear-gradient(135deg, var(--soft) 50%, var(--holiday) 50%); }
+.day.closure { background: var(--closure); }
+.day.win { box-shadow: inset 0 -4px 0 var(--win); }
+.day.visit { color: #fff; box-shadow: none; }
+.day.visit.k-plan { background: var(--accent-fill); } .day.visit.k-in { background: #14753f; } .day.visit.k-out, .day.visit.k-none { background: #b52c23; }
+.day.today { outline: 2px dashed var(--muted); outline-offset: -1px; }
+.tip { position: fixed; z-index: 10; max-width: 320px; background: #101828; color: #f2f5fa; border-radius: 8px; padding: 8px 11px; font-size: .82rem; pointer-events: none; border: 1px solid #3a4660; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+.toast { position: fixed; z-index: 11; left: 50%; bottom: 22px; transform: translateX(-50%); max-width: min(620px, 92vw); background: #101828; color: #fff; border-radius: 10px; padding: 11px 18px; font-size: .9rem; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+
+/* start date finder */
+.finder { display: grid; grid-template-columns: repeat(7, minmax(96px, 1fr)); gap: 5px; margin-top: 12px; overflow-x: auto; padding: 2px; }
+.finder button, .finder .off { border-radius: 8px; padding: 6px 8px; font-size: .84rem; text-align: left; }
+.finder button { display: flex; flex-direction: column; border-color: transparent; }
+.finder button:hover:not(:disabled) { background: var(--hover, inherit); filter: brightness(1.04); }
+.finder button b { font-weight: 650; } .finder button b i { font-style: normal; margin-right: 5px; }
+.finder button small { color: inherit; font-size: .76rem; }
+.finder .ok { --hover: var(--ok-bg); background: var(--ok-bg); color: var(--ok); } .finder .warn { --hover: var(--warn-bg); background: var(--warn-bg); color: var(--warn); } .finder .bad { --hover: var(--bad-bg); background: var(--bad-bg); color: var(--bad); }
+.finder button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.finder .off { color: var(--muted); background: var(--weekend); opacity: .7; }
+
+/* tables */
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; }
+th, td { border-bottom: 1px solid var(--line); padding: 5px 4px; text-align: left; vertical-align: middle; white-space: nowrap; }
+th { white-space: normal; font-weight: 600; color: var(--muted); font-size: .8rem; line-height: 1.25; vertical-align: bottom; }
+.groups th, .groups td { border: 0; padding-bottom: 2px; }
+.groups th { color: var(--text); font-size: .82rem; padding-left: 8px; box-shadow: inset 0 -2px 0 var(--edge); }
+.groups .g-calc { color: var(--accent); background: var(--calc); border-radius: 8px 8px 0 0; box-shadow: inset 0 -2px 0 var(--accent); }
+.c-calc, #rows td.calc { background: var(--calc); }
+th.c-calc, #rows td.calc { padding-left: 8px; }
+.best { color: var(--accent); font-weight: 700; }
+th.num, td.num { text-align: right; }
+td.idx { color: var(--muted); padding-right: 8px; }
+#rows tr:hover td { background: var(--accent-soft); }
+td input[type="text"] { width: 100%; min-width: 108px; }
+td input[type="number"] { width: 47px; text-align: right; }
+td .pair input { width: 54px; flex: none; }
+td .pair select { width: 112px; }
+td select { width: 106px; }
+td input[type="date"] { width: 128px; }
+td.calc { font-variant-numeric: tabular-nums; }
+td[data-c="target"] { white-space: normal; min-width: 124px; }
+td[data-c="window"] { white-space: normal; min-width: 88px; max-width: 170px; }
+.nw { white-space: nowrap; }
+.p { display: none; }
+td .basis { display: block; color: var(--muted); font-size: .75rem; line-height: 1.3; }
+td.status { white-space: normal; min-width: 132px; }
+.chip { display: inline-flex; align-items: baseline; gap: 5px; padding: 2px 9px; border-radius: 10px; font-size: .77rem; font-weight: 600; margin: 1px 2px 1px 0; }
+.chip i { font-style: normal; font-weight: 700; }
+.chip.ok { background: var(--ok-bg); color: var(--ok); }
+.chip.warn { background: var(--warn-bg); color: var(--warn); }
+.chip.bad { background: var(--bad-bg); color: var(--bad); }
+.chip.info { background: var(--info-bg); color: var(--info); }
+.rowbtns { display: flex; gap: 1px; }
+.rowbtns button { padding: 3px 4px; line-height: 0; border-color: transparent; background: transparent; color: var(--muted); }
+.rowbtns button:hover { color: var(--text); border-color: var(--line); }
+#rows tr.is-bad td { background: color-mix(in srgb, var(--bad-bg) 55%, var(--card)); }
+tr.is-skip td.calc, tr.is-skip [data-f="name"] { text-decoration: line-through; color: var(--muted); } tr.is-skip .best { color: inherit; font-weight: 400; }
+.skip { display: block; font-size: .76rem; margin-top: 2px; }
+#rows td.status { position: relative; }
+@media (hover: hover) {
+  .skip.quiet { position: absolute; bottom: 1px; left: 6px; opacity: 0; }
+  tr:hover .skip.quiet, tr:focus-within .skip.quiet { opacity: 1; }
+}
+tr.is-done td.idx::after { content: " ✓"; color: var(--ok); }
+.plain td { padding: 7px 8px 7px 4px; }
+details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); font-size: .9rem; }
+.empty { color: var(--muted); padding: 14px 4px; margin: 0; }
+.exports { margin-top: 14px; }
+.holidays { margin: 0 0 12px; padding: 0; list-style: none; columns: 3 300px; font-size: .9rem; }
+.holidays li { margin: 0 0 5px; break-inside: avoid; padding-left: 14px; border-left: 4px solid transparent; }
+.holidays li.full { border-color: var(--holiday); } .holidays li.half { border-image: linear-gradient(var(--holiday) 50%, var(--line) 50%) 1; } .holidays li.closure { border-color: var(--closure); }
+.holidays b { font-weight: 600; font-variant-numeric: tabular-nums; }
+footer { color: var(--muted); font-size: .82rem; padding: 4px 2px 30px; }
+footer a { color: inherit; }
+.print-only, html[data-single] .only-web, html:not([data-single]) .only-single { display: none; }
+
+@media (max-width: 640px) {
+  .wrap { padding: 0 12px; } .card { padding: 14px; } .logo { display: none; } .head { flex-wrap: wrap; gap: 10px; } .ttl { flex: 1 0 100%; } .switches { justify-content: flex-start; } h1 { font-size: 1.2rem; }
+  .tiles { grid-template-columns: 1fr 1fr; } .tile strong { font-size: 1.15rem; }
+  .grid .end, .checks { padding-top: 0; } .tools .gap { display: none; }
+}
+
+@media print {
+  @page { size: A4 landscape; margin: 11mm; }
+  * { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  body { background: #fff; font-size: 10.5px; }
+  .wrap { max-width: none; padding: 0; }
+  .groups, .hint { display: none; } .c-calc, #rows td.calc { background: none; padding-left: 4px; } .best { color: inherit; }
+  .band, .no-print, .privacy, .tiles, .tip, .toast { display: none !important; }
+  .print-only { display: block; }
+  .card { border: 0; box-shadow: none; padding: 0; margin: 10px 0; }
+  #visualCard { display: flex; flex-direction: column; } #visualCard .toolbar { order: -2; margin: 0 0 6px; } .legend { order: -1; margin: 0 0 8px; }
+  .visual { overflow: visible; } .tl { width: 100%; height: auto; }
+  .months { grid-template-columns: repeat(3, 1fr); } .month { break-inside: avoid; } .day { min-height: 24px; padding: 1px 3px; font-size: 8.5px; line-height: 1.2; } .day i { font-size: 7.5px; line-height: 1.1; }
+  input, select { border: 0; padding: 0; background: transparent; -webkit-appearance: none; appearance: none; }
+  input[type="date"]::-webkit-calendar-picker-indicator { display: none; }
+  /* the browser writes this field in its own date format; the line below it is unambiguous */
+  td input, td select { display: none; }
+  .p { display: inline; white-space: normal; } td { white-space: normal; } td.calc strong, td .basis { white-space: nowrap; }
+  tr.is-skip .p { opacity: .5; }
+  td .basis[data-c="read"] { font-size: inherit; color: inherit; }
+  .view-calendar #table { break-before: page; } .months { gap: 12px 18px; }
+  tr { break-inside: avoid; } main > .card:last-of-type { break-inside: avoid; } td.idx, .p[data-c="p-day"] { white-space: nowrap; }
+}
+</style>
+</head>
+<body>
+  <header class="band">
+    <div class="wrap head">
+      <svg class="logo" viewBox="0 0 44 44" aria-hidden="true">
+        <rect x="3" y="6" width="38" height="35" rx="8" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/>
+        <path d="M13 2.5v7M31 2.5v7M4 15h36" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+        <rect x="9" y="24" width="26" height="8" rx="4" fill="#5b9bf0"/>
+        <circle cx="25" cy="28" r="6" fill="#fff"/>
+      </svg>
+      <div class="ttl">
+        <h1 data-i18n="title">Visit Window Calculator</h1>
+        <p class="sub"><span data-i18n="subtitle"></span> <span id="version" class="version"></span></p>
+      </div>
+      <div class="switches">
+        <div class="switch" role="group" data-i18n-label="theme">
+          <button type="button" data-theme-set="light" data-i18n="theme_light"></button>
+          <button type="button" data-theme-set="dark" data-i18n="theme_dark"></button>
+          <button type="button" data-theme-set="auto" data-i18n="theme_auto"></button>
+        </div>
+        <div class="switch" role="group" aria-label="Language">
+          <button type="button" data-lang="en" aria-label="English">EN</button>
+          <button type="button" data-lang="tr" aria-label="Türkçe">TR</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="privacy"><span data-i18n="privacy"></span> <button type="button" id="wipe" class="link" data-i18n="wipe"></button></p>
+    <h2 class="print-only" id="printTitle"></h2>
+
+    <section class="card no-print">
+      <div class="people">
+        <h2 data-i18n="participants"></h2>
+        <div id="subjects" class="tabs" role="group"></div>
+        <button type="button" id="addSubject" class="plus" data-i18n="addSubject"></button>
+      </div>
+      <div class="grid">
+        <label><span data-i18n="scheduleLabel"></span>
+          <input type="text" id="label" maxlength="60" placeholder="STUDY-001 / 9001-0005" autocomplete="off">
+          <small id="labelNote" class="bad-text"></small>
+        </label>
+        <label><span><span data-i18n="anchorDate"></span> <span id="anchorDay"></span></span>
+          <input type="date" id="anchorDate" min="1990-01-01" max="2199-12-31">
+          <small id="anchorRead"></small>
+        </label>
+        <div class="end">
+          <button type="button" id="finderOpen" data-i18n="finder" aria-expanded="false" aria-controls="finder"></button>
+          <button type="button" id="removeSubject" class="ghost danger" data-i18n="removeSubject"></button>
+        </div>
+      </div>
+      <div id="finder" class="panel" hidden>
+        <p class="muted" data-i18n="finderHint"></p>
+        <div class="tools">
+          <label class="inline"><span data-i18n="finderFrom"></span><input type="date" id="finderFrom" min="1990-01-01" max="2199-12-31"></label>
+          <label class="inline"><span data-i18n="finderDays"></span>
+            <select id="finderDays"><option>28</option><option selected>42</option><option>91</option></select></label>
+        </div>
+        <div id="finderOut" class="finder"></div>
+      </div>
+    </section>
+
+    <section id="tiles" class="tiles" aria-live="off"></section>
+
+    <section class="card" id="visualCard">
+      <div class="toolbar">
+        <h2 data-i18n="visual"></h2>
+        <div class="seg no-print" role="group">
+          <button type="button" data-view="timeline" data-i18n="view_timeline"></button>
+          <button type="button" data-view="calendar" data-i18n="view_calendar"></button>
+        </div>
+      </div>
+      <div id="visual" class="visual"></div>
+      <div id="legend" class="legend"></div>
+    </section>
+
+    <section class="card">
+      <div class="toolbar no-print">
+        <div><h2 data-i18n="schedule"></h2><p class="hint" data-i18n="scheduleHint"></p></div>
+        <div class="tools">
+          <button type="button" id="undo"><span aria-hidden="true">↶</span> <span data-i18n="undo"></span></button>
+          <button type="button" id="openJson" data-i18n="openJson"></button>
+          <button type="button" id="saveJson" data-i18n="saveJson"></button>
+          <input type="file" id="fileInput" accept=".json,application/json" hidden>
+        </div>
+      </div>
+      <div class="tools second no-print">
+        <button type="button" id="addVisit" class="primary plus" data-i18n="addVisit"></button>
+        <button type="button" id="addRepeat" class="plus" data-i18n="addRepeat" aria-expanded="false" aria-controls="repeatPanel"></button>
+        <button type="button" id="pasteOpen" data-i18n="paste" aria-expanded="false" aria-controls="pastePanel"></button>
+        <span class="gap"></span>
+        <label class="inline"><span data-i18n="template"></span>
+          <select id="template">
+            <option value="onc" data-i18n="tpl_onc"></option>
+            <option value="fixed" data-i18n="tpl_fixed"></option>
+            <option value="followup" data-i18n="tpl_followup"></option>
+          </select>
+        </label>
+        <button type="button" id="loadTemplate" data-i18n="load"></button>
+        <button type="button" id="clearAll" class="ghost danger" data-i18n="clear"></button>
+      </div>
+
+      <form id="repeatPanel" class="panel no-print" hidden>
+        <h3 data-i18n="rep_title"></h3>
+        <div class="grid">
+          <label><span data-i18n="rep_pattern"></span><input type="text" id="repPattern" value="C{n}D1"></label>
+          <label><span data-i18n="rep_start"></span><input type="number" id="repStart" value="2" min="0"></label>
+          <label><span data-i18n="rep_count"></span><input type="number" id="repCount" value="4" min="1" max="60"></label>
+          <label><span data-i18n="rep_interval"></span>
+            <span class="pair"><input type="number" id="repInterval" value="21" min="1" max="2000">
+              <select id="repUnit"><option value="d" data-i18n="every_d"></option><option value="w" data-i18n="every_w"></option><option value="m" data-i18n="every_m"></option></select></span></label>
+          <label><span data-i18n="col_minus"></span><input type="number" id="repMinus" value="3" min="0"></label>
+          <label><span data-i18n="col_plus"></span><input type="number" id="repPlus" value="3" min="0"></label>
+          <label class="check wide"><input type="checkbox" id="repChain" checked> <span data-i18n="rep_chain"></span></label>
+          <label id="repRefWrap"><span data-i18n="rep_first"></span><select id="repRef"></select></label>
+          <label id="repFirstDayWrap" hidden><span data-i18n="rep_firstDay"></span><input type="number" id="repFirstDay" value="8"></label>
+        </div>
+        <div class="tools">
+          <button type="submit" class="primary" data-i18n="rep_add"></button>
+          <button type="button" id="repCancel" class="ghost" data-i18n="cancel"></button>
+        </div>
+      </form>
+
+      <form id="pastePanel" class="panel no-print" hidden>
+        <h3 data-i18n="paste_title"></h3>
+        <label><small data-i18n="paste_hint"></small>
+          <textarea id="pasteText" rows="6" spellcheck="false" placeholder="Week 4&#9;Day 29&#9;±3"></textarea></label>
+        <div class="tools">
+          <button type="submit" class="primary" data-i18n="paste_add"></button>
+          <button type="button" id="pasteCancel" class="ghost" data-i18n="cancel"></button>
+        </div>
+      </form>
+
+      <div class="table-wrap">
+        <table id="table">
+          <thead>
+            <tr class="groups">
+              <td></td>
+              <th colspan="5" scope="colgroup" data-i18n="group_plan"></th>
+              <th colspan="3" scope="colgroup" class="g-calc" data-i18n="group_calc"></th>
+              <th colspan="2" scope="colgroup" data-i18n="group_done"></th>
+              <td class="no-print"></td>
+            </tr>
+            <tr>
+              <th class="num">#</th>
+              <th data-i18n="col_visit"></th>
+              <th data-i18n="col_ref"></th>
+              <th data-i18n="col_day"></th>
+              <th class="num" data-i18n="col_minus"></th>
+              <th class="num" data-i18n="col_plus"></th>
+              <th class="c-calc" data-i18n="col_target"></th>
+              <th class="c-calc" data-i18n="col_window"></th>
+              <th class="c-calc" data-i18n="col_suggested"></th>
+              <th data-i18n="col_actual"></th>
+              <th data-i18n="col_status"></th>
+              <th class="no-print"></th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <p id="empty" class="empty" data-i18n="empty" hidden></p>
+      </div>
+
+      <div class="tools exports no-print">
+        <button type="button" id="exportCsv" data-i18n="exportCsv"></button>
+        <button type="button" id="exportIcs" data-i18n="exportIcs"></button>
+        <label class="inline"><span data-i18n="csvReminder"></span><select id="reminder"></select></label>
+        <button type="button" id="print" data-i18n="print"></button>
+      </div>
+    </section>
+
+    <section class="card no-print" id="agendaCard">
+      <div class="toolbar">
+        <h2 data-i18n="agenda"></h2>
+        <div class="tools">
+          <label class="inline"><span data-i18n="agendaPeriod"></span><select id="agendaWeeks"></select></label>
+          <button type="button" id="agendaCsv" data-i18n="agendaCsv"></button>
+          <button type="button" id="agendaIcs" data-i18n="agendaIcs"></button>
+        </div>
+      </div>
+      <div id="agenda"></div>
+    </section>
+
+    <section class="card no-print">
+      <div class="toolbar"><div><h2 data-i18n="settings"></h2><p class="hint" data-i18n="settingsHint"></p></div></div>
+      <div class="grid">
+        <label><span data-i18n="anchorLabel"></span>
+          <input type="text" id="anchorLabel" maxlength="40" placeholder="C1D1">
+          <small data-i18n="anchorHint"></small>
+        </label>
+        <label><span data-i18n="convention"></span>
+          <select id="convention">
+            <option value="day1" data-i18n="conv_day1"></option>
+            <option value="day0" data-i18n="conv_day0"></option>
+          </select>
+        </label>
+        <label><span data-i18n="chainFrom"></span>
+          <select id="chainFrom">
+            <option value="target" data-i18n="chain_target"></option>
+            <option value="suggested" data-i18n="chain_suggested"></option>
+          </select>
+        </label>
+        <label><span data-i18n="prefer"></span>
+          <select id="prefer">
+            <option value="earlier" data-i18n="prefer_earlier"></option>
+            <option value="later" data-i18n="prefer_later"></option>
+          </select>
+        </label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="saturdayWorking"> <span data-i18n="saturday"></span></label>
+          <label class="check"><input type="checkbox" id="avoidHalf"> <span data-i18n="avoidHalf"></span></label>
+        </div>
+        <label class="wide"><span data-i18n="closures"></span>
+          <textarea id="closures" rows="3" spellcheck="false"></textarea>
+          <small data-i18n="closuresHint"></small>
+          <small id="closuresBad" class="bad-text" role="status"></small>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 data-i18n="holidays"></h2>
+      <ul id="holidayList" class="holidays"></ul>
+      <p class="muted" id="coverage"></p>
+    </section>
+
+    <footer>
+      <p data-i18n="disclaimer"></p>
+      <p class="print-only" id="printNote"></p>
+      <p class="no-print"><span id="versionFoot"></span> ·
+        <a id="download" class="only-web" data-i18n="download"></a>
+        <a class="only-single" href="https://ardaguerel.github.io/visit-window-calculator/" target="_blank" rel="noopener" data-i18n="latest"></a> ·
+        <a href="https://github.com/ardaguerel/visit-window-calculator" data-i18n="source"></a> · MIT</p>
+    </footer>
+  </main>
+
+  <div id="tip" class="tip" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script>
+/*
+ * Version and date, shown at the top and bottom of the page and used in the name of the one-file version.
+ * Change both with every release, add a line under "Versions" in README.md, then run: node tools/build-single-file.js
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.VWC_VERSION = factory();
+}(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  return { number: '2.1.0', date: '2026-12-29' };
+}));
+</script>
+  <script>
+/*
+ * Turkish public holidays (resmî tatiller).
+ *
+ * Fixed-date holidays: Law No. 2429 on National Holidays and General Holidays
+ * (Ulusal Bayram ve Genel Tatiller Hakkında Kanun), as amended.
+ * Religious holidays (Ramazan / Kurban Bayramı) follow the lunar calendar and are
+ * taken from the Diyanet İşleri Başkanlığı "Dinî Günler" calendar for each year.
+ *
+ * Arefe days and 28 October are half days (afternoon off) for the public sector.
+ * Government-declared administrative leave (idari izin) is NOT included: it is not a
+ * statutory holiday and may not apply to private sites. Add it as a site closure.
+ *
+ * The religious holidays below are written by sync_holidays.py in the clinical-research-calendar
+ * repository, from its data/holidays-tr.csv. Without it: add the year to RELIGIOUS and extend COVERED.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.TR_HOLIDAYS = factory();
+}(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  var FIXED = [
+    { md: '01-01', type: 'full', en: "New Year's Day", tr: 'Yılbaşı' },
+    { md: '04-23', type: 'full', en: 'National Sovereignty and Children\'s Day', tr: 'Ulusal Egemenlik ve Çocuk Bayramı' },
+    { md: '05-01', type: 'full', en: 'Labour and Solidarity Day', tr: 'Emek ve Dayanışma Günü' },
+    { md: '05-19', type: 'full', en: 'Commemoration of Atatürk, Youth and Sports Day', tr: 'Atatürk\'ü Anma, Gençlik ve Spor Bayramı' },
+    { md: '07-15', type: 'full', en: 'Democracy and National Unity Day', tr: 'Demokrasi ve Millî Birlik Günü' },
+    { md: '08-30', type: 'full', en: 'Victory Day', tr: 'Zafer Bayramı' },
+    { md: '10-28', type: 'half', en: 'Republic Day eve (half day)', tr: 'Cumhuriyet Bayramı arifesi (yarım gün)' },
+    { md: '10-29', type: 'full', en: 'Republic Day', tr: 'Cumhuriyet Bayramı' }
+  ];
+
+  // [holidays-tr.csv: start] from clinical-research-calendar, written by its sync_holidays.py
+  var COVERED = { from: 2025, to: 2029, unconfirmed: [] };
+
+  // [arefe, first day, number of days]
+  var RELIGIOUS = {
+    2025: { ramazan: ['2025-03-29', '2025-03-30', 3], kurban: ['2025-06-05', '2025-06-06', 4] },
+    2026: { ramazan: ['2026-03-19', '2026-03-20', 3], kurban: ['2026-05-26', '2026-05-27', 4] },
+    2027: { ramazan: ['2027-03-08', '2027-03-09', 3], kurban: ['2027-05-15', '2027-05-16', 4] },
+    2028: { ramazan: ['2028-02-25', '2028-02-26', 3], kurban: ['2028-05-04', '2028-05-05', 4] },
+    2029: { ramazan: ['2029-02-13', '2029-02-14', 3], kurban: ['2029-04-23', '2029-04-24', 4] }
+  };
+  // [holidays-tr.csv: end]
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function addDays(iso, n) {
+    var p = iso.split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + n));
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+
+  var map = {};
+  Object.keys(RELIGIOUS).forEach(function (y) {
+    var r = RELIGIOUS[y];
+    [['ramazan', 'Ramadan Feast', 'Ramazan Bayramı'], ['kurban', 'Feast of Sacrifice', 'Kurban Bayramı']].forEach(function (k) {
+      var e = r[k[0]];
+      map[e[0]] = { type: 'half', en: k[1] + ' eve (half day)', tr: k[2] + ' arifesi (yarım gün)' };
+      for (var i = 0; i < e[2]; i++) {
+        map[addDays(e[1], i)] = { type: 'full', en: k[1] + ' day ' + (i + 1), tr: k[2] + ' ' + (i + 1) + '. gün' };
+      }
+    });
+  });
+
+  /** Returns {type:'full'|'half', en, tr} or null for an ISO date (YYYY-MM-DD). */
+  function lookup(iso) {
+    var feast = map[iso], md = iso.slice(5);
+    if (feast && feast.type === 'full') return feast;
+    // a fixed full day outranks an arefe on the same date (23 April 2029)
+    for (var i = 0; i < FIXED.length; i++) if (FIXED[i].md === md) return FIXED[i];
+    return feast || null;
+  }
+
+  /** True if religious holidays for the year of this date are loaded. */
+  function isCovered(iso) {
+    var y = +iso.slice(0, 4);
+    return y >= COVERED.from && y <= COVERED.to;
+  }
+
+  function list(year) {
+    var out = [];
+    var d = year + '-01-01';
+    while (d.slice(0, 4) === String(year)) {
+      var h = lookup(d);
+      if (h) out.push({ date: d, type: h.type, en: h.en, tr: h.tr });
+      d = addDays(d, 1);
+    }
+    return out;
+  }
+
+  return { lookup: lookup, isCovered: isCovered, covered: COVERED, list: list };
+}));
+</script>
+  <script>
+/*
+ * Visit window logic. Pure functions, no DOM: used by the page and by the tests.
+ * Dates are ISO strings (YYYY-MM-DD) and all arithmetic is done in UTC days,
+ * so results never shift with the user's time zone or daylight saving.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./holidays-tr.js'));
+  else root.VWC = factory(root.TR_HOLIDAYS);
+}(typeof self !== 'undefined' ? self : this, function (HOL) {
+  'use strict';
+
+  var DAY_MS = 86400000;
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  /** A real calendar date between 1900 and 2199; 2027-02-31 and half-typed years are refused. */
+  function isIso(s) { return typeof s === 'string' && /^(19|20|21)\d{2}-\d{2}-\d{2}$/.test(s) && toIso(toNum(s)) === s; }
+  function toNum(iso) { var p = iso.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]) / DAY_MS; }
+  function toIso(n) {
+    var d = new Date(n * DAY_MS);
+    return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate());
+  }
+  function addDays(iso, n) { return toIso(toNum(iso) + n); }
+  function diffDays(a, b) { return toNum(a) - toNum(b); } // a - b
+  /** Calendar months; the last day of a shorter month is used where the day does not exist (31 Jan + 1 = 28 Feb). */
+  function addMonths(iso, n) {
+    var p = iso.split('-'), m = +p[1] - 1 + n;
+    var last = new Date(Date.UTC(+p[0], m + 1, 0)).getUTCDate();
+    return toIso(Date.UTC(+p[0], m, Math.min(+p[2], last)) / DAY_MS);
+  }
+  function addUnits(iso, n, unit) {
+    return unit === 'm' ? addMonths(iso, n) : addDays(iso, unit === 'w' ? n * 7 : n);
+  }
+  function weekday(iso) { return new Date(toNum(iso) * DAY_MS).getUTCDay(); } // 0 = Sunday
+
+  /**
+   * Classifies a date for scheduling.
+   * @returns {{working:boolean, half:boolean, reason:string|null, holiday:object|null}}
+   *   reason: 'weekend' | 'holiday' | 'closure' | 'half' | null
+   */
+  function dayInfo(iso, settings) {
+    settings = settings || {};
+    var closures = settings.closures || [];
+    var dow = weekday(iso);
+    var hol = HOL.lookup(iso);
+    if (closures.indexOf(iso) !== -1) return { working: false, half: false, reason: 'closure', holiday: null };
+    if (hol && hol.type === 'full') return { working: false, half: false, reason: 'holiday', holiday: hol };
+    if (dow === 0 || (dow === 6 && !settings.saturdayWorking)) return { working: false, half: false, reason: 'weekend', holiday: hol };
+    if (hol && hol.type === 'half') return { working: true, half: true, reason: 'half', holiday: hol };
+    return { working: true, half: false, reason: null, holiday: null };
+  }
+
+  /**
+   * Converts a protocol study day to an offset from the anchor date.
+   * 'day1': the anchor is Day 1 and there is no Day 0 (Day -1 is the day before Day 1).
+   * 'day0': the anchor is Day 0.
+   */
+  function studyDayOffset(day, convention) {
+    if (convention === 'day0') return day;
+    return day > 0 ? day - 1 : day;
+  }
+
+  /** Largest day count and window accepted; anything above is a typing error. */
+  var MAX_DAY = 20000, MAX_WINDOW = 3650;
+
+  /**
+   * Nearest working day to target inside [target-minus, target+plus]; null if none.
+   * With settings.avoidHalf, half days are used only when the window has no full working day.
+   */
+  function nearestWorkingDay(target, minus, plus, settings) {
+    if (settings && settings.avoidHalf) {
+      var full = search(target, minus, plus, settings, function (i) { return i.working && !i.half; });
+      if (full) return full;
+    }
+    return search(target, minus, plus, settings, function (i) { return i.working; });
+  }
+  function search(target, minus, plus, settings, fits) {
+    if (fits(dayInfo(target, settings))) return target;
+    var preferLater = settings && settings.prefer === 'later';
+    var max = Math.max(minus, plus);
+    for (var k = 1; k <= max; k++) {
+      var cands = preferLater ? [k, -k] : [-k, k];
+      for (var i = 0; i < cands.length; i++) {
+        var c = cands[i];
+        if ((c < 0 && -c > minus) || (c > 0 && c > plus)) continue;
+        var d = addDays(target, c);
+        if (fits(dayInfo(d, settings))) return d;
+      }
+    }
+    return null;
+  }
+
+  function clampWindow(n) { return Math.min(MAX_WINDOW, Math.max(0, n | 0)); }
+  function validDay(n) {
+    return n !== null && n !== '' && Number.isFinite(+n) && Math.abs(+n) <= MAX_DAY;
+  }
+
+  /**
+   * Computes every visit.
+   * visit: {id, name, ref:'anchor'|<id of an EARLIER visit>, day:int, unit:'d'|'w'|'m', minus:int, plus:int,
+   *         actual:'YYYY-MM-DD'|'', notDone:bool}
+   *   ref 'anchor' -> day is the protocol study day (unit d) or whole weeks / months after the anchor
+   *   ref <visit>  -> day is the interval after that visit (actual date if entered, else planned)
+   * settings: {anchorDate, convention:'day1'|'day0', saturdayWorking, prefer:'earlier'|'later', closures:[iso],
+   *            avoidHalf, chainFrom:'target'|'suggested' (planned date that later visits count from), today:iso}
+   */
+  function compute(visits, settings) {
+    var byId = {};
+    var results = [];
+    var anchor = settings.anchorDate;
+    var anchorOk = isIso(anchor);
+
+    visits.forEach(function (v, idx) {
+      var r = {
+        id: v.id, index: idx, name: v.name, ref: v.ref, day: v.day,
+        unit: v.unit || 'd',
+        minus: clampWindow(v.minus), plus: clampWindow(v.plus),
+        actual: isIso(v.actual) && !v.notDone ? v.actual : '', notDone: !!v.notDone,
+        target: null, earliest: null, latest: null, suggested: null,
+        basis: null, targetInfo: null, suggestedInfo: null,
+        actualInfo: null, deviation: null, flags: []
+      };
+      var base = null, offset = 0, unit = r.unit;
+
+      if (!validDay(v.day)) {
+        r.flags.push('badDay');
+      } else if (v.ref === 'anchor' || !v.ref) {
+        if (!anchorOk) r.flags.push('noAnchor');
+        else {
+          base = anchor;
+          if (unit === 'd' && settings.convention !== 'day0' && +v.day === 0) r.flags.push('day0');
+          offset = unit === 'd' ? studyDayOffset(+v.day, settings.convention) : +v.day;
+          r.basis = 'anchor';
+        }
+      } else {
+        var p = byId[v.ref];
+        if (!p) r.flags.push('badRef');
+        else if (!p.target) r.flags.push('refUnresolved');
+        else {
+          base = p.actual || (settings.chainFrom === 'suggested' && p.suggested) || p.target;
+          r.basis = p.actual ? 'refActual' : 'refPlanned';
+          offset = +v.day;
+        }
+      }
+
+      if (base) {
+        r.target = addUnits(base, offset, unit);
+        r.earliest = addDays(r.target, -r.minus);
+        r.latest = addDays(r.target, r.plus);
+        r.targetInfo = dayInfo(r.target, settings);
+        r.suggested = nearestWorkingDay(r.target, r.minus, r.plus, settings);
+        if (!r.suggested) r.flags.push('noWorkingDay');
+        else {
+          r.suggestedInfo = dayInfo(r.suggested, settings);
+          if (r.suggested !== r.target) r.flags.push('shifted');
+          if (r.suggestedInfo.half) r.flags.push('halfDay');
+        }
+        if (!HOL.isCovered(r.earliest) || !HOL.isCovered(r.latest)) r.flags.push('holidaysUnknown');
+      }
+
+      if (r.actual && r.target) {
+        r.actualInfo = dayInfo(r.actual, settings);
+        r.deviation = diffDays(r.actual, r.target);
+        if (r.actual < r.earliest) r.flags.push('early');
+        else if (r.actual > r.latest) r.flags.push('late');
+        else r.flags.push('inWindow');
+        if (!r.actualInfo.working) r.flags.push('actualClosed');
+      }
+      if (r.actual) {
+        if (settings.today && r.actual > settings.today) r.flags.push('future');
+        var before = byId[v.ref];
+        if (before && before.actual && r.actual < before.actual) r.flags.push('beforeRef');
+      } else if (r.notDone) r.flags.push('notDone');
+      else if (r.target && settings.today) {
+        if (r.latest < settings.today) r.flags.push('overdue');
+        else if (r.earliest <= settings.today) r.flags.push('open');
+      }
+
+      byId[v.id] = r;
+      results.push(r);
+    });
+    return results;
+  }
+
+  /** Days outside the window for an out-of-window actual date (0 if inside). */
+  function daysOutside(r) {
+    if (!r.actual || !r.target) return 0;
+    if (r.actual < r.earliest) return diffDays(r.earliest, r.actual);
+    if (r.actual > r.latest) return diffDays(r.actual, r.latest);
+    return 0;
+  }
+
+  var _id = 0;
+  function newId() { _id += 1; return 'v' + Date.now().toString(36) + _id.toString(36); }
+
+  /**
+   * Builds repeating visits, e.g. C2D1..C6D1 every 21 days.
+   * opts: {pattern:'C{n}D1', startNumber, count, interval, unit, minus, plus,
+   *        chain:true -> first visit is `interval` days after opts.ref, each next one after the previous;
+   *        chain:false -> fixed study days: firstDay, firstDay+interval, ...}
+   */
+  function generateRepeating(opts) {
+    var out = [];
+    var prevId = opts.ref || 'anchor';
+    for (var i = 0; i < opts.count; i++) {
+      var n = (opts.startNumber || 1) + i;
+      var v = {
+        id: newId(),
+        name: String(opts.pattern || 'Visit {n}').replace(/\{n\}/g, n), unit: opts.unit || 'd',
+        minus: opts.minus | 0, plus: opts.plus | 0, actual: ''
+      };
+      if (opts.chain) { v.ref = prevId; v.day = opts.interval; prevId = v.id; }
+      else { v.ref = 'anchor'; v.day = (opts.firstDay | 0) + i * opts.interval; }
+      out.push(v);
+    }
+    return out;
+  }
+
+  /**
+   * Removes a visit and re-links the visits that counted from it, so that their planned dates stay the same.
+   * Returns a new list. Re-linked visits are given in days.
+   */
+  function removeVisit(visits, id, settings) {
+    var s = { anchorDate: isIso(settings.anchorDate) ? settings.anchorDate : '2027-01-01', convention: settings.convention };
+    var plan = {}, gone = null;
+    compute(visits.map(function (v) { return Object.assign({}, v, { actual: '', notDone: false }); }), s)
+      .forEach(function (r) { plan[r.id] = r; if (r.id === id) gone = r; });
+    return visits.filter(function (v) { return v.id !== id; }).map(function (v) {
+      if (v.ref !== id) return v;
+      var next = Object.assign({}, v), toAnchor = !gone || !plan[gone.ref];
+      next.ref = toAnchor ? 'anchor' : gone.ref;
+      if (plan[v.id].target) {
+        var n = diffDays(plan[v.id].target, toAnchor ? s.anchorDate : plan[gone.ref].target);
+        next.unit = 'd';
+        next.day = toAnchor && s.convention !== 'day0' && n >= 0 ? n + 1 : n;
+      }
+      return next;
+    });
+  }
+
+  var DATE = /\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[.\/]\d{1,2}[.\/]\d{4}/g;
+  /** Reads 2027-03-15, 15.03.2027 or 15/03/2027 (day first); '' if it is not a real date. */
+  function readDate(text) {
+    var p = String(text).split(/[-.\/]/);
+    if (p.length !== 3) return '';
+    if (p[0].length !== 4) p.reverse();
+    var iso = p[0] + '-' + pad(+p[1]) + '-' + pad(+p[2]);
+    return isIso(iso) ? iso : '';
+  }
+
+  /**
+   * Reads the site closure list: dates, ranges (15.03.2027 - 19.03.2027) and a note after them.
+   * @returns {{dates: string[], notes: Object, bad: string[]}} bad holds every line that could not be read in full
+   */
+  function parseClosures(text) {
+    var out = { dates: [], notes: {}, bad: [] };
+    String(text || '').split(/[\n;]+/).forEach(function (raw) {
+      var line = raw.trim();
+      if (!line) return;
+      var found = [], m, rest = '', at = 0, ok = true;
+      DATE.lastIndex = 0;
+      while ((m = DATE.exec(line))) {
+        var gap = line.slice(at, m.index), iso = readDate(m[0]);
+        var range = found.length > 0 && /^\s*(-|–|—|\.\.+|to|ile)\s*$/i.test(gap);
+        if (!range) rest += ' ' + gap;
+        if (!iso) ok = false;
+        found.push({ iso: iso, range: range });
+        at = m.index + m[0].length;
+      }
+      rest = (rest + ' ' + line.slice(at)).replace(/[\s,]+/g, ' ').replace(/^[\s:–-]+|[\s:–-]+$/g, '');
+      if (!found.length || /\d{1,4}[.\/-]\d/.test(rest)) ok = false;
+      var add = function (iso) {
+        if (out.dates.indexOf(iso) === -1) out.dates.push(iso);
+        if (rest) out.notes[iso] = rest;
+      };
+      found.forEach(function (f, i) {
+        if (!f.iso) return;
+        if (!f.range) return add(f.iso);
+        var from = found[i - 1].iso, n = from ? diffDays(f.iso, from) : -1;
+        if (n < 0 || n > 366) { ok = false; return; }
+        for (var k = 1; k <= n; k++) add(addDays(from, k));
+      });
+      if (!ok) out.bad.push(line);
+    });
+    out.dates.sort();
+    return out;
+  }
+
+  /**
+   * Reads visits copied from Excel or a protocol table: name, day, window. Cells are parted by tabs or semicolons.
+   * Day: 8, Day 8, D-14, Week 4, Month 6 (also gün, hafta, ay). Window: ±3, -1/+3, 3, or minus and plus in two cells.
+   */
+  function parseVisits(text) {
+    var out = { visits: [], bad: [] };
+    String(text || '').split(/\r?\n/).forEach(function (line, i) {
+      if (!line.trim()) return;
+      var c = line.split(/[\t;]/).map(function (x) { return x.trim().replace(/[−–]/g, '-'); });
+      var d = /^(day|d|gün|week|wk|w|hafta|h|month|mo|m|ay)?\.?\s*([+-]?\d+)\.?\s*(days?|d|gün|weeks?|wks?|w|hafta|h|months?|mo|m|ay)?$/i.exec(c[1] || '');
+      var win = readWindow(c.slice(2).filter(Boolean));
+      if (!c[0] || !d || !validDay(d[2]) || !win) {
+        if (i > 0 || (d && c[0])) out.bad.push(line.trim()); // the first line may be a heading
+        return;
+      }
+      var u = (d[1] || d[3] || 'd').toLowerCase();
+      out.visits.push({ id: newId(), name: c[0], ref: 'anchor', day: +d[2],
+        unit: /^(w|h)/.test(u) ? 'w' : /^(m|ay)/.test(u) ? 'm' : 'd', minus: win[0], plus: win[1] });
+    });
+    return out;
+  }
+  function readWindow(cells) {
+    if (!cells.length) return [0, 0];
+    var m;
+    if (cells.length === 1) {
+      if ((m = /^(?:±|\+\/-|\+-)?\s*(\d+)\s*(?:d|days?|gün)?$/i.exec(cells[0]))) return [clampWindow(m[1]), clampWindow(m[1])];
+      if ((m = /^-\s*(\d+)\s*[\/,]?\s*\+\s*(\d+)\s*(?:d|days?|gün)?$/i.exec(cells[0]))) return [clampWindow(m[1]), clampWindow(m[2])];
+      if ((m = /^([+-])\s*(\d+)\s*(?:d|days?|gün)?$/i.exec(cells[0]))) return m[1] === '-' ? [clampWindow(m[2]), 0] : [0, clampWindow(m[2])];
+      return null;
+    }
+    var a = /^-?\s*(\d+)$/.exec(cells[0]), b = /^\+?\s*(\d+)$/.exec(cells[1]);
+    return cells.length === 2 && a && b ? [clampWindow(a[1]), clampWindow(b[1])] : null;
+  }
+
+  /**
+   * Tries every working day from `from` as the anchor and counts the visits that would need attention.
+   * @returns {Array<{date, working, none:[names], half:[names], moved:[names], level:'ok'|'warn'|'bad'|null}>}
+   */
+  function tryAnchors(visits, settings, from, days) {
+    var plain = visits.map(function (v) { return Object.assign({}, v, { actual: '', notDone: false }); });
+    var out = [];
+    for (var i = 0; i < days; i++) {
+      var d = addDays(from, i), o = { date: d, working: dayInfo(d, settings).working, none: [], half: [], moved: [], level: null };
+      if (o.working) {
+        compute(plain, Object.assign({}, settings, { anchorDate: d, today: null })).forEach(function (r) {
+          if (r.flags.indexOf('noWorkingDay') !== -1) o.none.push(r.name);
+          else if (r.flags.indexOf('halfDay') !== -1) o.half.push(r.name);
+          else if (r.flags.indexOf('shifted') !== -1) o.moved.push(r.name);
+        });
+        o.level = o.none.length ? 'bad' : o.half.length || o.moved.length ? 'warn' : 'ok';
+      }
+      out.push(o);
+    }
+    return out;
+  }
+
+  /**
+   * Open visits of all participants whose window is over or starts within the period.
+   * groups: [{subject, results}]. Each item: {subject, r, date, overdue, sameDay} sorted by date.
+   */
+  function agenda(groups, today, days) {
+    var end = addDays(today, days - 1), items = [], perDay = {};
+    groups.forEach(function (g) {
+      g.results.forEach(function (r) {
+        if (!r.target || r.actual || r.notDone) return;
+        var date = r.suggested || r.target, overdue = r.latest < today;
+        if (!overdue && date > end && r.earliest > end) return;
+        items.push({ subject: g.subject, r: r, date: date, overdue: overdue });
+        if (!overdue) perDay[date] = (perDay[date] || 0) + 1;
+      });
+    });
+    items.forEach(function (i) { i.sameDay = i.overdue ? 1 : perDay[i.date]; });
+    return items.sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+  }
+
+  function csvCell(s) {
+    s = s == null ? '' : String(s);
+    // a text that starts like a formula would be calculated by Excel; plain numbers stay numbers
+    if (/^[=+\-@\t]/.test(s) && !/^[+-]?\d+([.,]\d+)?$/.test(s)) s = "'" + s;
+    return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+
+  /** Semicolon-separated CSV with UTF-8 BOM (opens cleanly in Excel with Turkish locale). */
+  function toCsv(results, headers, rowFn) {
+    var lines = [headers.map(csvCell).join(';')];
+    results.forEach(function (r) { lines.push(rowFn(r).map(csvCell).join(';')); });
+    return '\uFEFF' + lines.join('\r\n') + '\r\n';
+  }
+
+  function icsText(s) {
+    return String(s || '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+  }
+  function foldLine(line) {
+    // RFC 5545: fold lines longer than 75 octets
+    var out = [], bytes = 0, cur = '';
+    var chars = Array.from(line); // whole characters, so an emoji is not cut in two
+    for (var i = 0; i < chars.length; i++) {
+      var ch = chars[i], code = ch.codePointAt(0);
+      var b = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+      if (bytes + b > 73 && cur) { out.push(cur); cur = ' '; bytes = 1; }
+      cur += ch; bytes += b;
+    }
+    out.push(cur);
+    return out.join('\r\n');
+  }
+
+  /** Short fixed code for a text (cyrb53). */
+  function hash(s) {
+    var a = 0xdeadbeef, b = 0x41c6ce57;
+    for (var i = 0; i < s.length; i++) {
+      var c = s.charCodeAt(i);
+      a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677);
+    }
+    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+    return (4294967296 * (2097151 & b) + (a >>> 0)).toString(36);
+  }
+
+  /**
+   * One all-day event per visit on the actual date if entered, otherwise the suggested date.
+   * opts: {label, anchorDate, describe(r) -> string, reminder: days before (0 = none), stamp: 'YYYYMMDDTHHMMSSZ', sequence}
+   *
+   * The UID tells a calendar which event it is. It is made from the label (study and subject) and the
+   * visit, never from the visit date: a visit that moves keeps its UID, and two subjects never share one.
+   * Without a label the anchor date takes its place. SEQUENCE grows with time, so the newest file wins.
+   */
+  function toIcs(results, opts) { return toIcsAll([{ results: results, opts: opts }]); }
+
+  /** One calendar file for several participants: [{results, opts}]. Visits marked as not done are left out. */
+  function toIcsAll(groups) {
+    var lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//visit-window-calculator//EN', 'CALSCALE:GREGORIAN'];
+    groups.forEach(function (g) { icsEvents(lines, g.results, g.opts); });
+    lines.push('END:VCALENDAR');
+    return lines.join('\r\n') + '\r\n';
+  }
+  function icsEvents(lines, results, opts) {
+    var label = String(opts.label || '').trim().replace(/\s+/g, ' ').toLowerCase();
+    var schedule = hash(label ? 'label:' + label : 'anchor:' + (opts.anchorDate || ''));
+    var sequence = opts.sequence == null ? Math.floor(Date.now() / 60000) : opts.sequence;
+    var stamp = opts.stamp || new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    results.forEach(function (r) {
+      var d = r.actual || r.suggested || r.target;
+      if (!d || r.notDone) return;
+      var start = d.replace(/-/g, '');
+      var end = addDays(d, 1).replace(/-/g, '');
+      lines.push('BEGIN:VEVENT');
+      lines.push('UID:' + schedule + '-' + hash(r.id) + '@visit-window-calculator');
+      lines.push('SEQUENCE:' + sequence);
+      lines.push('DTSTAMP:' + stamp);
+      lines.push('DTSTART;VALUE=DATE:' + start);
+      lines.push('DTEND;VALUE=DATE:' + end);
+      lines.push(foldLine('SUMMARY:' + icsText((opts.label ? opts.label + ' – ' : '') + r.name)));
+      lines.push(foldLine('DESCRIPTION:' + icsText(opts.describe ? opts.describe(r) : '')));
+      lines.push('TRANSP:TRANSPARENT');
+      if (opts.reminder > 0 && !r.actual) {
+        lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', foldLine('DESCRIPTION:' + icsText(r.name)),
+          'TRIGGER:-P' + (opts.reminder | 0) + 'D', 'END:VALARM');
+      }
+      lines.push('END:VEVENT');
+    });
+  }
+
+  return {
+    isIso: isIso, addDays: addDays, addMonths: addMonths, validDay: validDay,
+    removeVisit: removeVisit, readDate: readDate, parseClosures: parseClosures, parseVisits: parseVisits,
+    tryAnchors: tryAnchors, agenda: agenda, toIcsAll: toIcsAll, diffDays: diffDays, weekday: weekday,
+    dayInfo: dayInfo, studyDayOffset: studyDayOffset, nearestWorkingDay: nearestWorkingDay,
+    compute: compute, daysOutside: daysOutside, generateRepeating: generateRepeating,
+    newId: newId, toCsv: toCsv, toIcs: toIcs, holidays: HOL
+  };
+}));
+</script>
+  <script>
+/* The saved data: defaults, and a careful reader for stored or opened files. No DOM; covered by tests. */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./schedule.js'));
+  else root.VWC_STATE = factory(root.VWC);
+}(typeof self !== 'undefined' ? self : this, function (V) {
+  'use strict';
+
+  var SETTINGS = {
+    anchorLabel: 'C1D1', convention: 'day1', prefer: 'earlier', chainFrom: 'target',
+    saturdayWorking: false, avoidHalf: false, closuresText: '', reminder: 0
+  };
+  var CHOICES = { convention: ['day1', 'day0'], prefer: ['earlier', 'later'], chainFrom: ['target', 'suggested'] };
+
+  function text(x, max) { return typeof x === 'string' ? x.slice(0, max) : ''; }
+  function newSubject(anchorDate, label) {
+    return { id: V.newId(), label: label || '', anchorDate: anchorDate || '', actuals: {}, notDone: {} };
+  }
+
+  function readSettings(raw) {
+    var out = Object.assign({}, SETTINGS);
+    raw = raw && typeof raw === 'object' ? raw : {};
+    Object.keys(CHOICES).forEach(function (k) { if (CHOICES[k].indexOf(raw[k]) !== -1) out[k] = raw[k]; });
+    out.saturdayWorking = raw.saturdayWorking === true;
+    out.avoidHalf = raw.avoidHalf === true;
+    if (typeof raw.anchorLabel === 'string') out.anchorLabel = text(raw.anchorLabel, 40);
+    out.closuresText = text(raw.closuresText, 20000);
+    out.reminder = Math.min(30, Math.max(0, raw.reminder | 0));
+    return out;
+  }
+
+  function readVisit(v) {
+    var int = function (x) { return Math.max(0, parseInt(x, 10) || 0); };
+    return {
+      id: v.id, name: text(v.name, 80), ref: typeof v.ref === 'string' && v.ref ? v.ref : 'anchor',
+      day: V.validDay(v.day) ? Math.trunc(+v.day) : null,   // an empty day stays empty; it must not turn into Day 0
+      unit: v.unit === 'w' || v.unit === 'm' ? v.unit : 'd',
+      minus: int(v.minus), plus: int(v.plus)
+    };
+  }
+
+  /**
+   * Reads version 1 (one participant, actual dates inside the visits) and version 2 data.
+   * @returns the state, or null if this is not a schedule
+   */
+  function read(raw) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.visits) || !raw.settings || typeof raw.settings !== 'object') return null;
+    var ids = {};
+    for (var i = 0; i < raw.visits.length; i++) {
+      var v = raw.visits[i];
+      if (!v || typeof v.id !== 'string' || !v.id || typeof v.name !== 'string' || v.id === 'anchor' || ids['_' + v.id]) return null;
+      ids['_' + v.id] = true;
+    }
+    var state = { version: 2, settings: readSettings(raw.settings), visits: raw.visits.map(readVisit), subjects: [] };
+
+    if (Array.isArray(raw.subjects)) {
+      var seen = {};
+      raw.subjects.forEach(function (s) {
+        if (!s || typeof s !== 'object') return;
+        var out = newSubject(V.isIso(s.anchorDate) ? s.anchorDate : '', text(s.label, 60));
+        if (typeof s.id === 'string' && s.id && !seen['_' + s.id]) out.id = s.id;
+        seen['_' + out.id] = true;
+        state.visits.forEach(function (v) {
+          var a = s.actuals && s.actuals[v.id];
+          if (V.isIso(a)) out.actuals[v.id] = a;
+          if (s.notDone && s.notDone[v.id] === true) out.notDone[v.id] = true;
+        });
+        state.subjects.push(out);
+      });
+    } else {
+      var one = newSubject(V.isIso(raw.settings.anchorDate) ? raw.settings.anchorDate : '', text(raw.settings.label, 60));
+      raw.visits.forEach(function (v) { if (V.isIso(v.actual)) one.actuals[v.id] = v.actual; });
+      state.subjects.push(one);
+    }
+    if (!state.subjects.length) state.subjects.push(newSubject());
+    state.current = state.subjects.some(function (s) { return s.id === raw.current; }) ? raw.current : state.subjects[0].id;
+    return state;
+  }
+
+  /** The visits with one participant's dates, ready for VWC.compute. */
+  function visitsFor(state, subject) {
+    return state.visits.map(function (v) {
+      return Object.assign({}, v, { actual: subject.actuals[v.id] || '', notDone: !!subject.notDone[v.id] });
+    });
+  }
+
+  return { read: read, newSubject: newSubject, visitsFor: visitsFor, SETTINGS: SETTINGS };
+}));
+</script>
+  <script>
+/* UI strings. Add a language by adding a key with the same fields. */
+(typeof window !== 'undefined' ? window : module.exports).VWC_I18N = {
+  en: {
+    title: 'Visit Window Calculator',
+    subtitle: 'Plan protocol visits around weekends, Turkish public holidays and days your site is closed.',
+    privacy: 'Runs entirely in your browser: nothing is uploaded. Do not enter patient names or other identifiers; use the study participant number only. The last schedule is kept in this browser; on a shared computer, save it as a file and delete it here.',
+    wipe: 'Delete my data from this browser',
+    confirmWipe: 'Delete all participants, dates and visits kept in this browser? This cannot be undone. Save the schedule first if you need it.',
+    wiped: 'Deleted. The page shows the example again.',
+    settings: 'Study and site settings',
+    settingsHint: 'These apply to every participant.',
+    theme: 'Appearance', theme_auto: 'Auto', theme_light: 'Light', theme_dark: 'Dark',
+    dayOne: 'Day 1', dayZero: 'Day 0',
+    group_plan: 'From the protocol', group_calc: 'Calculated', group_done: 'At the site',
+    scheduleHint: 'Fill in the fields. The shaded columns are calculated.',
+    unit_sd: 'Study day', unit_d: 'Days after', unit_w: 'Weeks after', unit_m: 'Months after',
+    every_d: 'days', every_w: 'weeks', every_m: 'months',
+    say_sd: 'Day {n}', say_d: '{n} [day|days] after', say_w: '{n} [week|weeks] after', say_m: '{n} [month|months] after',
+    st_onTarget: 'In window, on target',
+    st_inAfter: 'In window, {n} [day|days] after target',
+    st_inBefore: 'In window, {n} [day|days] before target',
+    planned: 'Plan it again',
+    notDoneShort: 'Not done?',
+    lg_half: 'Half day',
+    anchorDate: 'Start date',
+    anchorHint: 'What the start date is: randomisation, first dose or C1D1',
+    anchorLabel: 'Name of the start date',
+    scheduleLabel: 'Study / participant number',
+    convention: 'The start date counts as',
+    conv_day1: 'Day 1 (there is no Day 0)',
+    conv_day0: 'Day 0',
+    saturday: 'The site works on Saturdays',
+    prefer: 'If an earlier and a later day fit equally well',
+    prefer_earlier: 'Suggest the earlier day',
+    prefer_later: 'Suggest the later day',
+    closures: 'Days the site is closed (one entry per line)',
+    closuresHint: 'A date or a range, then a note if you like. Example: 15.03.2027 – 19.03.2027 inventory',
+    schedule: 'Visits',
+    template: 'Example schedule',
+    tpl_onc: 'Oncology, 21-day cycles',
+    tpl_fixed: 'Fixed study days up to week 52',
+    load: 'Use example',
+    addVisit: 'Add visit',
+    addRepeat: 'Add repeating visits',
+    saveJson: 'Save to file',
+    openJson: 'Open file',
+    clear: 'Remove all visits',
+    confirmClear: 'Remove all visits and the dates entered for every participant?',
+    confirmTemplate: 'Replace the visits with this example? Dates entered for every participant are removed.',
+    col_visit: 'Visit',
+    col_ref: 'Counted from',
+    col_day: 'Day or interval',
+    col_minus: 'Days before',
+    col_plus: 'Days after',
+    col_target: 'Target date',
+    col_window: 'Allowed window',
+    col_suggested: 'Suggested date',
+    col_actual: 'Date done',
+    col_status: 'Status',
+    ref_anchor: 'Start date',
+    newVisit: 'New visit',
+    rep_title: 'Add repeating visits',
+    rep_pattern: 'Visit names ({n} becomes the number)',
+    rep_start: 'First number',
+    rep_count: 'Number of visits',
+    rep_interval: 'Repeat every',
+    rep_chain: 'Count each visit from the one before it (as in treatment cycles)',
+    rep_first: 'First one comes after',
+    rep_firstDay: 'First study day, week or month',
+    rep_add: 'Add visits',
+    cancel: 'Cancel',
+    exportCsv: 'Excel file (CSV)',
+    exportIcs: 'Outlook calendar file (.ics)',
+    icsNoLabel: 'Exported. Enter a study and participant number first next time, so that a later file can update these events.',
+    print: 'Print',
+    st_ok: 'Target date fits',
+    st_shifted: 'Moved, target day is: {reason}',
+    st_noWorking: 'No working day in the window',
+    st_half: 'Suggested date is a half day',
+    st_early: 'Out of window, {n} [day|days] too early',
+    st_late: 'Out of window, {n} [day|days] too late',
+    st_unknown: 'Bayram dates not loaded for this year',
+    st_day0: 'This numbering has no Day 0',
+    st_badRef: 'Counted from a visit further down; move it up',
+    st_noAnchor: 'Enter the start date',
+    st_refUnresolved: 'The visit it is counted from has no date',
+    basis_actual: 'from actual {name}',
+    basis_planned: 'from planned {name}',
+    reason_weekend: 'weekend',
+    reason_holiday: 'holiday',
+    reason_closure: 'site closed',
+    holidays: 'Holidays during the schedule',
+    holidaysNone: 'None.',
+    coverage: 'Turkish public holidays loaded: fixed holidays every year; Ramazan and Kurban Bayramı {from}–{to} (Diyanet calendar).',
+    coverageOpen: 'Not yet checked against the Diyanet page: {years}.',
+    disclaimer: 'A planning aid, not a validated computerised system. Always confirm visit windows against the current protocol version.',
+    source: 'Source code',
+    version: 'Version {number} · {date}',
+    download: 'Download as one file (works offline)',
+    latest: 'See the latest version online',
+    empty: 'No visits yet. Add a visit, paste a table from Excel or use an example.',
+    up: 'Move up', down: 'Move down', del: 'Delete',
+    csv_headers: ['Visit', 'Counted from', 'Day or interval', 'Unit', 'Days before', 'Days after', 'Target date', 'Earliest', 'Latest', 'Suggested date', 'Date done', 'Days from target', 'Status'],
+    ics_desc: 'Target {target}. Window {earliest} – {latest}.',
+    participants: 'Participants',
+    addSubject: 'Add participant',
+    removeSubject: 'Remove participant',
+    confirmSubject: 'Remove {name} and the dates entered for this participant?',
+    unnamed: 'Participant {n}',
+    sameLabel: 'Two participants have the same number. Give each one its own, or their calendar events will mix.',
+    readAs: '{date}',
+    anchorClosed: 'not a working day: {reason}',
+    chainFrom: 'Before a visit is done, count later visits from its',
+    chain_target: 'target date',
+    chain_suggested: 'suggested date',
+    avoidHalf: 'Avoid half days if the window allows it',
+    closuresBad: 'These lines could not be read: {lines}',
+    tpl_followup: 'Single infusion, follow-up in months',
+    undo: 'Undo',
+    undone: 'Last change undone.',
+    nothingToUndo: 'Nothing to undo.',
+    paste: 'Paste from Excel',
+    paste_title: 'Paste visits from Excel or a protocol table',
+    paste_hint: 'One visit per line: name, study day, window. Example: Week 4, Day 29, ±3. Copy the cells in Excel and paste them here.',
+    paste_add: 'Add visits',
+    paste_done: '{n} [visit|visits] added.',
+    paste_bad: '{n} [visit|visits] added. These lines could not be read: {lines}',
+    confirmDelete: 'A date is entered for {name}. Delete the visit for every participant?',
+    notDone: 'Mark as not done',
+    csvReminder: 'Reminder in the calendar',
+    rem_0: 'none', rem_n: '{n} [day|days] before',
+    st_badDay: 'Enter a day or interval',
+    st_overdue: 'Window has closed, no date entered',
+    st_open: 'Window is open, {n} [day|days] left',
+    st_notDone: 'Not done',
+    st_future: 'Date is in the future',
+    st_beforeRef: 'Earlier than the visit it is counted from',
+    st_actualClosed: 'Done on a non-working day: {reason}',
+    tile_next: 'Next visit',
+    tile_none: 'None planned',
+    tile_today: 'today', tile_in: 'in {n} [day|days]', tile_ago: '{n} [day|days] ago',
+    tile_open: 'Window open today',
+    tile_attention: 'Needs attention',
+    tile_attentionHint: 'Nothing to fix',
+    tile_done: 'Visits done',
+    tile_last: 'End of schedule',
+    visual: 'Overview',
+    view_timeline: 'Timeline',
+    view_calendar: 'Calendar',
+    lg_window: 'Allowed window', lg_target: 'Target date', lg_suggested: 'Suggested date', lg_in: 'Done, in window', lg_out: 'Done, out of window',
+    lg_none: 'No working day in the window', lg_holiday: 'Holiday', lg_closure: 'Site closed', lg_today: 'Today', lg_weekend: 'Weekend',
+    tooLong: 'The calendar shows the first {n} months.',
+    agenda: 'Upcoming visits of all participants',
+    agendaPeriod: 'Show the next',
+    weeks: '{n} weeks',
+    agendaOverdue: 'Window has closed, no date entered',
+    agendaNone: 'No visits in this period.',
+    agendaCount: '{n} [visit|visits]. Busiest day: {date} ({m})',
+    sameDay: '{n} visits this day',
+    agendaCsv: 'Excel file (CSV)',
+    agendaIcs: 'Outlook calendar file (.ics)',
+    col_date: 'Date', col_participant: 'Participant',
+    agenda_headers: ['Date', 'Participant', 'Visit', 'Earliest', 'Latest', 'Status'],
+    finder: 'Find a start date',
+    finderHint: 'Each working day is tried as the start date of this participant. The colour shows how well the visits fit. Click a day to use it.',
+    finderFrom: 'Try from', finderDays: 'Number of days', 
+    finderOk: 'all visits fit', finderMoved: '{n} [visit moves|visits move]', finderHalf: '{n} on a half day', finderNone: '{n} without a working day',
+    finderUsed: 'Start date set to {date}.',
+    confirmAnchor: 'Dates are already entered for this participant. Change the start date to {date}?',
+    printed: 'Printed {date}. Holidays: Law No. 2429 and Diyanet calendar {from}–{to}.',
+    otherTab: 'Updated from another tab.',
+    noStore: 'This browser does not keep the data. Use Save to file before you close the page.',
+    loaded: 'Schedule loaded.',
+    badFile: 'This file is not a valid schedule.'
+  },
+  tr: {
+    title: 'Vizit Penceresi Hesaplayıcı',
+    subtitle: 'Protokol vizitlerini hafta sonları, resmî tatiller ve merkezin kapalı olduğu günlere göre planlayın.',
+    privacy: 'Tamamen tarayıcınızda çalışır; hiçbir veri yüklenmez. Hasta adı veya başka kimlik bilgisi girmeyin; yalnızca gönüllü numarasını kullanın. Son takvim bu tarayıcıda saklanır; ortak bilgisayarda dosya olarak kaydedip buradan silin.',
+    wipe: 'Verilerimi bu tarayıcıdan sil',
+    confirmWipe: 'Bu tarayıcıda saklanan tüm gönüllüler, tarihler ve vizitler silinsin mi? Bu işlem geri alınamaz. Gerekliyse önce takvimi kaydedin.',
+    wiped: 'Silindi. Sayfada yeniden örnek takvim gösteriliyor.',
+    settings: 'Çalışma ve merkez ayarları',
+    settingsHint: 'Tüm gönüllüler için geçerlidir.',
+    theme: 'Görünüm', theme_auto: 'Otomatik', theme_light: 'Açık', theme_dark: 'Koyu',
+    dayOne: '1. Gün', dayZero: '0. Gün',
+    group_plan: 'Protokolden', group_calc: 'Hesaplanan', group_done: 'Merkezde',
+    scheduleHint: 'Alanları doldurun. Renkli sütunlar hesaplanır.',
+    unit_sd: 'Gün no.', unit_d: 'Gün sonra', unit_w: 'Hafta sonra', unit_m: 'Ay sonra',
+    every_d: 'gün', every_w: 'hafta', every_m: 'ay',
+    say_sd: '{n}. gün', say_d: '{n} gün sonra', say_w: '{n} hafta sonra', say_m: '{n} ay sonra',
+    st_onTarget: 'Uygun, hedef tarihte',
+    st_inAfter: 'Uygun, hedeften {n} gün sonra',
+    st_inBefore: 'Uygun, hedeften {n} gün önce',
+    planned: 'Yeniden planla',
+    notDoneShort: 'Yapılmadı mı?',
+    lg_half: 'Yarım gün',
+    anchorDate: 'Başlangıç tarihi',
+    anchorHint: 'Başlangıç tarihinin ne olduğu: randomizasyon, ilk doz veya C1D1',
+    anchorLabel: 'Başlangıç tarihinin adı',
+    scheduleLabel: 'Çalışma / gönüllü numarası',
+    convention: 'Başlangıç tarihi hangi gün sayılsın',
+    conv_day1: '1. Gün (0. Gün yok)',
+    conv_day0: '0. Gün',
+    saturday: 'Merkez cumartesi çalışıyor',
+    prefer: 'Erken ve geç gün eşit uygunsa',
+    prefer_earlier: 'Erken günü öner',
+    prefer_later: 'Geç günü öner',
+    closures: 'Merkezin kapalı olduğu günler (her satıra bir kayıt)',
+    closuresHint: 'Bir tarih veya aralık, isterseniz ardından not. Örnek: 15.03.2027 – 19.03.2027 sayım',
+    schedule: 'Vizitler',
+    template: 'Örnek takvim',
+    tpl_onc: 'Onkoloji, 21 günlük kürler',
+    tpl_fixed: 'Sabit çalışma günleri, 52. haftaya kadar',
+    load: 'Örneği kullan',
+    addVisit: 'Vizit ekle',
+    addRepeat: 'Tekrarlayan vizit ekle',
+    saveJson: 'Dosyaya kaydet',
+    openJson: 'Dosya aç',
+    clear: 'Tüm vizitleri sil',
+    confirmClear: 'Tüm vizitler ve tüm gönüllülere girilen tarihler silinsin mi?',
+    confirmTemplate: 'Vizitler bu örnekle değiştirilsin mi? Tüm gönüllülere girilen tarihler silinir.',
+    col_visit: 'Vizit',
+    col_ref: 'Neye göre sayılır',
+    col_day: 'Gün veya aralık',
+    col_minus: 'Önce (gün)',
+    col_plus: 'Sonra (gün)',
+    col_target: 'Hedef tarih',
+    col_window: 'İzin verilen pencere',
+    col_suggested: 'Önerilen tarih',
+    col_actual: 'Yapıldığı tarih',
+    col_status: 'Durum',
+    ref_anchor: 'Başlangıç tarihi',
+    newVisit: 'Yeni vizit',
+    rep_title: 'Tekrarlayan vizit ekle',
+    rep_pattern: 'Vizit adları ({n} yerine sayı gelir)',
+    rep_start: 'İlk sayı',
+    rep_count: 'Vizit sayısı',
+    rep_interval: 'Tekrar aralığı',
+    rep_chain: 'Her vizit bir öncekinden sayılsın (tedavi kürlerinde olduğu gibi)',
+    rep_first: 'İlki hangi vizitten sonra',
+    rep_firstDay: 'İlk çalışma günü, hafta veya ay',
+    rep_add: 'Vizitleri ekle',
+    cancel: 'Vazgeç',
+    exportCsv: 'Excel dosyası (CSV)',
+    exportIcs: 'Outlook takvim dosyası (.ics)',
+    icsNoLabel: 'İndirildi. Sonraki dosyanın bu kayıtları güncelleyebilmesi için bir dahaki sefere önce çalışma ve gönüllü numarasını girin.',
+    print: 'Yazdır',
+    st_ok: 'Hedef uygun',
+    st_shifted: 'Kaydırıldı, hedef gün: {reason}',
+    st_noWorking: 'Pencerede iş günü yok',
+    st_half: 'Önerilen tarih yarım gün',
+    st_early: 'Pencere dışında, {n} gün erken',
+    st_late: 'Pencere dışında, {n} gün geç',
+    st_unknown: 'Bu yılın bayram tarihleri yüklü değil',
+    st_day0: 'Bu numaralandırmada 0. Gün yok',
+    st_badRef: 'Daha aşağıdaki bir vizite göre sayılıyor; onu yukarı taşıyın',
+    st_noAnchor: 'Başlangıç tarihini girin',
+    st_refUnresolved: 'Sayıldığı vizitin tarihi yok',
+    basis_actual: '{name} tarihine göre',
+    basis_planned: '{name} planına göre',
+    reason_weekend: 'hafta sonu',
+    reason_holiday: 'resmî tatil',
+    reason_closure: 'merkez kapalı',
+    holidays: 'Takvim dönemindeki tatiller',
+    holidaysNone: 'Yok.',
+    coverage: 'Yüklü resmî tatiller: sabit tatiller her yıl; Ramazan ve Kurban Bayramı {from}–{to} (Diyanet takvimi).',
+    coverageOpen: 'Diyanet sayfasından henüz teyit edilmeyen yıl: {years}.',
+    disclaimer: 'Planlama aracıdır, valide edilmiş bir bilgisayarlı sistem değildir. Vizit pencerelerini her zaman güncel protokol versiyonuyla doğrulayın.',
+    source: 'Kaynak kod',
+    version: 'Sürüm {number} · {date}',
+    download: 'Tek dosya olarak indir (çevrimdışı çalışır)',
+    latest: 'Güncel sürümü çevrimiçi gör',
+    empty: 'Henüz vizit yok. Vizit ekleyin, Excel’den tablo yapıştırın veya bir örnek kullanın.',
+    up: 'Yukarı', down: 'Aşağı', del: 'Sil',
+    csv_headers: ['Vizit', 'Neye göre sayılır', 'Gün veya aralık', 'Birim', 'Önce (gün)', 'Sonra (gün)', 'Hedef tarih', 'En erken', 'En geç', 'Önerilen tarih', 'Yapıldığı tarih', 'Hedeften fark (gün)', 'Durum'],
+    ics_desc: 'Hedef {target}. Pencere {earliest} – {latest}.',
+    participants: 'Gönüllüler',
+    addSubject: 'Gönüllü ekle',
+    removeSubject: 'Gönüllüyü kaldır',
+    confirmSubject: '{name} ve bu gönüllüye girilen tarihler silinsin mi?',
+    unnamed: 'Gönüllü {n}',
+    sameLabel: 'İki gönüllüde aynı numara var. Her birine ayrı numara verin; aksi hâlde takvim kayıtları karışır.',
+    readAs: '{date}',
+    anchorClosed: 'iş günü değil: {reason}',
+    chainFrom: 'Vizit yapılmadan önce, sonrakiler neye göre sayılsın',
+    chain_target: 'hedef tarihi',
+    chain_suggested: 'önerilen tarihi',
+    avoidHalf: 'Pencere izin veriyorsa yarım günlerden kaçın',
+    closuresBad: 'Okunamayan satırlar: {lines}',
+    tpl_followup: 'Tek infüzyon, ay bazında takip',
+    undo: 'Geri al',
+    undone: 'Son değişiklik geri alındı.',
+    nothingToUndo: 'Geri alınacak değişiklik yok.',
+    paste: 'Excel’den yapıştır',
+    paste_title: 'Excel’den veya protokol tablosundan vizit yapıştır',
+    paste_hint: 'Her satıra bir vizit: ad, çalışma günü, pencere. Örnek: 4. Hafta, Gün 29, ±3. Excel’de hücreleri kopyalayıp buraya yapıştırın.',
+    paste_add: 'Vizitleri ekle',
+    paste_done: '{n} vizit eklendi.',
+    paste_bad: '{n} vizit eklendi. Okunamayan satırlar: {lines}',
+    confirmDelete: '{name} için tarih girilmiş. Vizit tüm gönüllülerden silinsin mi?',
+    notDone: 'Yapılmadı olarak işaretle',
+    csvReminder: 'Takvimde hatırlatma',
+    rem_0: 'yok', rem_n: '{n} gün önce',
+    st_badDay: 'Gün veya aralık girin',
+    st_overdue: 'Pencere kapandı, tarih girilmedi',
+    st_open: 'Pencere açık, {n} gün kaldı',
+    st_notDone: 'Yapılmadı',
+    st_future: 'Tarih henüz gelmedi',
+    st_beforeRef: 'Sayıldığı vizitten daha erken',
+    st_actualClosed: 'İş günü olmayan bir günde yapıldı: {reason}',
+    tile_next: 'Sıradaki vizit',
+    tile_none: 'Planlı vizit yok',
+    tile_today: 'bugün', tile_in: '{n} gün sonra', tile_ago: '{n} gün önce',
+    tile_open: 'Bugün penceresi açık',
+    tile_attention: 'Dikkat gerektiriyor',
+    tile_attentionHint: 'Düzeltilecek bir şey yok',
+    tile_done: 'Yapılan vizit',
+    tile_last: 'Takvimin sonu',
+    visual: 'Genel bakış',
+    view_timeline: 'Zaman çizelgesi',
+    view_calendar: 'Takvim',
+    lg_window: 'İzin verilen pencere', lg_target: 'Hedef tarih', lg_suggested: 'Önerilen tarih', lg_in: 'Yapıldı, pencere içinde', lg_out: 'Yapıldı, pencere dışında',
+    lg_none: 'Pencerede iş günü yok', lg_holiday: 'Resmî tatil', lg_closure: 'Merkez kapalı', lg_today: 'Bugün', lg_weekend: 'Hafta sonu',
+    tooLong: 'Takvimde ilk {n} ay gösterilir.',
+    agenda: 'Tüm gönüllülerin yaklaşan vizitleri',
+    agendaPeriod: 'Gösterilecek süre',
+    weeks: '{n} hafta',
+    agendaOverdue: 'Pencere kapandı, tarih girilmedi',
+    agendaNone: 'Bu dönemde vizit yok.',
+    agendaCount: '{n} vizit. En yoğun gün: {date} ({m})',
+    sameDay: 'bu gün {n} vizit',
+    agendaCsv: 'Excel dosyası (CSV)',
+    agendaIcs: 'Outlook takvim dosyası (.ics)',
+    col_date: 'Tarih', col_participant: 'Gönüllü',
+    agenda_headers: ['Tarih', 'Gönüllü', 'Vizit', 'En erken', 'En geç', 'Durum'],
+    finder: 'Başlangıç tarihi bul',
+    finderHint: 'Her iş günü bu gönüllünün başlangıç tarihi olarak denenir. Renk, vizitlerin ne kadar uyduğunu gösterir. Kullanmak için bir güne tıklayın.',
+    finderFrom: 'Şu tarihten itibaren', finderDays: 'Gün sayısı', 
+    finderOk: 'tüm vizitler uygun', finderMoved: '{n} vizit kayar', finderHalf: '{n} yarım günde', finderNone: '{n} iş günü yok',
+    finderUsed: 'Başlangıç tarihi {date} olarak ayarlandı.',
+    confirmAnchor: 'Bu gönüllüye tarih girilmiş. Başlangıç tarihi {date} olarak değiştirilsin mi?',
+    printed: 'Yazdırma: {date}. Tatiller: 2429 sayılı Kanun ve Diyanet takvimi {from}–{to}.',
+    otherTab: 'Başka bir sekmeden güncellendi.',
+    noStore: 'Bu tarayıcı verileri saklamıyor. Sayfayı kapatmadan önce Dosyaya kaydet düğmesini kullanın.',
+    loaded: 'Takvim yüklendi.',
+    badFile: 'Bu dosya geçerli bir takvim değil.'
+  }
+};
+</script>
+  <script>
+/* Example schedules. Synthetic: not taken from any real protocol. */
+window.VWC_TEMPLATES = {
+  blank: function () { return []; },
+
+  onc: function () {
+    var v = [
+      { id: 'scr', name: 'Screening', ref: 'anchor', day: -28, minus: 0, plus: 27 },
+      { id: 'c1d1', name: 'C1D1', ref: 'anchor', day: 1, minus: 0, plus: 0 },
+      { id: 'c1d8', name: 'C1D8', ref: 'c1d1', day: 7, minus: 1, plus: 1 },
+      { id: 'c1d15', name: 'C1D15', ref: 'c1d1', day: 14, minus: 1, plus: 1 }
+    ];
+    var prev = 'c1d1';
+    for (var n = 2; n <= 6; n++) {
+      var id = 'c' + n + 'd1';
+      v.push({ id: id, name: 'C' + n + 'D1', ref: prev, day: 21, minus: 3, plus: 3 });
+      prev = id;
+    }
+    v.push({ id: 'eot', name: 'End of treatment', ref: prev, day: 21, minus: 0, plus: 7 });
+    v.push({ id: 'sfu', name: 'Safety follow-up (30 d)', ref: 'eot', day: 30, minus: 7, plus: 7 });
+    return v.map(function (x) { x.unit = 'd'; return x; });
+  },
+
+  fixed: function () {
+    var rows = [
+      ['Screening', -14, 0, 13], ['Day 1 (baseline)', 1, 0, 0], ['Week 1', 8, 1, 1], ['Week 2', 15, 1, 1],
+      ['Week 4', 29, 3, 3], ['Week 8', 57, 3, 3], ['Week 12', 85, 3, 3],
+      ['Week 24', 169, 7, 7], ['Week 52 / EoS', 365, 14, 14]
+    ];
+    return rows.map(function (r, i) {
+      return { id: 'f' + i, name: r[0], ref: 'anchor', day: r[1], unit: 'd', minus: r[2], plus: r[3] };
+    });
+  },
+
+  followup: function () {
+    var rows = [
+      ['Screening', 'anchor', -21, 'd', 0, 20], ['Infusion', 'anchor', 1, 'd', 0, 0], ['Day 7', 'g1', 6, 'd', 1, 1],
+      ['Day 14', 'g1', 13, 'd', 2, 2], ['Day 28', 'g1', 27, 'd', 3, 3], ['Month 3', 'g1', 3, 'm', 7, 7],
+      ['Month 6', 'g1', 6, 'm', 14, 14], ['Month 9', 'g1', 9, 'm', 14, 14], ['Month 12', 'g1', 12, 'm', 14, 14],
+      ['Month 18', 'g1', 18, 'm', 28, 28], ['Month 24', 'g1', 24, 'm', 28, 28]
+    ];
+    return rows.map(function (r, i) {
+      return { id: 'g' + i, name: r[0], ref: r[1], day: r[2], unit: r[3], minus: r[4], plus: r[5] };
+    });
+  }
+};
+</script>
+  <script>
+/*
+ * Draws the timeline and the month calendar as HTML/SVG text. No DOM and no state: everything comes in
+ * through ctx = {t, esc, fmt, fmtShort, months, weekdays, dayInfo, dayName, say, status, today, width}.
+ * Shapes carry the meaning as well as colour, so the drawing also reads in greyscale print.
+ */
+window.VWC_VIEW = (function (V) {
+  'use strict';
+  var ROW = 32, HEAD = 52, RIGHT = 100, MAX_MONTHS = 24;
+
+  function span(results, today) {
+    var d = [];
+    results.forEach(function (r) { if (r.target) d.push(r.earliest, r.latest); if (r.actual) d.push(r.actual); });
+    if (!d.length) return null;
+    d.sort();
+    var from = d[0], to = d[d.length - 1];
+    // include today only when it is close, so an old or a far schedule is not squeezed
+    if (today < from && V.diffDays(from, today) <= 21) from = today;
+    if (today > to && V.diffDays(today, to) <= 21) to = today;
+    return { from: from, to: to };
+  }
+  function kind(r) {
+    if (r.notDone) return 'skip';
+    if (r.actual) return r.flags.indexOf('inWindow') !== -1 ? 'in' : 'out';
+    return r.suggested ? 'plan' : 'none';
+  }
+  function mark(k, x, y) {
+    if (k === 'in') return '<g class="m-in"><circle cx="' + x + '" cy="' + y + '" r="7"/><path d="M' + (x - 3) + ' ' + y + 'l2.2 2.4 4-4.6"/></g>';
+    if (k === 'out') return '<g class="m-out"><path class="f" d="M' + x + ' ' + (y - 8.5) + 'l8.5 8.5-8.5 8.5-8.5-8.5z"/><path d="M' + (x - 2.5) + ' ' + (y - 2.5) + 'l5 5m0-5l-5 5"/></g>';
+    if (k === 'none') return '<g class="m-none"><rect x="' + (x - 7) + '" y="' + (y - 7) + '" width="14" height="14" rx="3"/><path d="M' + x + ' ' + (y - 3.5) + 'v4m0 2.6v.4"/></g>';
+    return '<g class="m-plan"><circle cx="' + x + '" cy="' + y + '" r="5.5"/></g>';
+  }
+  function tip(r, ctx) {
+    var line = [r.name];
+    if (r.target) line.push(ctx.t('lg_target') + ': ' + ctx.fmt(r.target), ctx.t('lg_window') + ': ' + ctx.fmt(r.earliest) + ' – ' + ctx.fmt(r.latest));
+    if (r.actual) line.push(ctx.t('col_actual') + ': ' + ctx.fmt(r.actual));
+    else if (r.suggested) line.push(ctx.t('lg_suggested') + ': ' + ctx.fmt(r.suggested));
+    return line.concat(ctx.status(r)).join('\n');
+  }
+
+  function timeline(results, ctx) {
+    var s = span(results, ctx.today), esc = ctx.esc;
+    if (!s) return '';
+    var from = V.addDays(s.from, -3), days = V.diffDays(s.to, from) + 4;
+    var longest = results.reduce(function (n, r) { return Math.max(n, Math.min(28, r.name.length) * 7 + ctx.say(r).length * 6.2); }, 0);
+    var LEFT = Math.min(300, Math.round(longest) + 34);
+    var width = Math.max(LEFT + 520, ctx.width), plot = width - LEFT - RIGHT, px = plot / days;
+    var h = HEAD + results.length * ROW + 8;
+    var x = function (iso) { return LEFT + V.diffDays(iso, from) * px; };
+    var n1 = function (n) { return Math.round(n * 10) / 10; };
+    var out = ['<svg class="tl" viewBox="0 0 ' + width + ' ' + h + '" width="' + width + '" height="' + h + '" role="group" aria-label="' + esc(ctx.t('view_timeline')) + '">'];
+
+    results.forEach(function (r, k) { if (k % 2) out.push('<rect class="zebra" x="0" y="' + (HEAD + k * ROW) + '" width="' + width + '" height="' + ROW + '"/>'); });
+    // days off behind the rows; weekends only when a day is wide enough to see
+    var i, d, info, feast = null, feasts = [];
+    for (i = 0; i < days && days < 3000; i++) {
+      d = V.addDays(from, i); info = ctx.dayInfo(d);
+      var cls = info.reason === 'closure' ? 'closure' : info.holiday && info.holiday.type === 'full' ? 'holiday' : info.reason === 'weekend' && px >= 3.5 ? 'weekend' : '';
+      // the name of a holiday stands once above its days: "Feast of Sacrifice", not "day 1", "day 2"
+      var label = cls === 'closure' ? ctx.dayName(d, info) : cls === 'holiday' ? ctx.dayName(d, info).replace(/ (day \d|\d\. gün)$/, '') : '';
+      if (label && feast && feast.label === label) feast.to = d;
+      else if (label) feasts.push(feast = { label: label, from: d, to: d });
+      else if (cls !== 'weekend') feast = null;
+      if (cls) out.push('<rect class="bg-' + cls + '" x="' + n1(x(d)) + '" y="' + HEAD + '" width="' + n1(Math.max(px, 1.5)) + '" height="' + (h - HEAD - 8) + '"/>');
+    }
+    feasts.sort(function (a, b) { return V.diffDays(b.to, b.from) - V.diffDays(a.to, a.from) || (a.from < b.from ? -1 : 1); });
+    var placed = [];
+    feasts.forEach(function (f) {
+      var text = f.label.length > 24 ? f.label.slice(0, 23) + '…' : f.label, w = text.length * 5.8;
+      var cx = (x(f.from) + x(f.to) + px) / 2, a = Math.min(Math.max(LEFT, cx - w / 2), width - RIGHT - w);
+      if (placed.some(function (p) { return a < p[1] + 8 && a + w > p[0] - 8; })) return;   // the rest are in the tooltip and the list
+      placed.push([a, a + w]);
+      out.push('<text class="hol" x="' + n1(a) + '" y="' + (HEAD - 7) + '">' + esc(text) + '</text>');
+    });
+    // months
+    var step = Math.max(1, Math.ceil(46 / (px * 30.4)));
+    for (i = 0, d = from.slice(0, 8) + '01'; d <= V.addDays(from, days); i++, d = V.addMonths(d, 1)) {
+      if (d < from) { if (V.diffDays(V.addMonths(d, 1), from) * px > 52) out.push('<text class="ax" x="' + (LEFT + 4) + '" y="20">' + esc(ctx.months(d)) + '</text>'); continue; }
+      var mx = n1(x(d));
+      out.push('<line class="grid" x1="' + mx + '" x2="' + mx + '" y1="10" y2="24"/><line class="grid" x1="' + mx + '" x2="' + mx + '" y1="' + HEAD + '" y2="' + (h - 8) + '"/>');
+      if (i % step === 0 && mx < width - RIGHT - 30) out.push('<text class="ax" x="' + (mx + 4) + '" y="20">' + esc(ctx.months(d)) + '</text>');
+    }
+    if (ctx.today >= from && V.diffDays(ctx.today, from) < days) {
+      var tx = n1(x(ctx.today) + px / 2);
+      out.push('<line class="today" x1="' + tx + '" x2="' + tx + '" y1="' + (HEAD - 4) + '" y2="' + (h - 8) + '"/>');
+    }
+    results.forEach(function (r, k) {
+      var y = HEAD + k * ROW + ROW / 2, name = r.name.length > 28 ? r.name.slice(0, 27) + '…' : r.name;
+      var what = kind(r), date = r.actual || r.suggested || r.target;
+      out.push('<g class="row k-' + what + '" tabindex="0" role="img" data-tip="' + esc(tip(r, ctx)) + '" aria-label="' + esc(tip(r, ctx).replace(/\n/g, ', ')) + '">' +
+        '<rect class="hit" x="0" y="' + (y - ROW / 2) + '" width="' + width + '" height="' + ROW + '"/>' +
+        '<text class="nm" x="8" y="' + (y + 4) + '">' + esc(name) + '</text>' +
+        '<text class="iv" x="' + (LEFT - 14) + '" y="' + (y + 4) + '">' + esc(ctx.say(r)) + '</text>');
+      if (r.target) {
+        var a = x(r.earliest), w = Math.max(8, x(r.latest) + px - a), mid = n1(x(r.target) + px / 2);
+        if (w === 8) a = x(r.target) + px / 2 - 4;
+        out.push('<rect class="win" x="' + n1(a) + '" y="' + (y - 7) + '" width="' + n1(w) + '" height="14" rx="5"/>' +
+          '<line class="tgt" x1="' + mid + '" x2="' + mid + '" y1="' + (y - 9) + '" y2="' + (y + 9) + '"/>');
+      }
+      if (date) {
+        if (what !== 'skip') out.push(mark(what, n1(x(date) + px / 2), y));
+        out.push('<text class="dt" x="' + (width - 8) + '" y="' + (y + 4) + '">' + esc(what === 'skip' ? ctx.t('st_notDone') : ctx.fmtShort(date)) + '</text>');
+      }
+      out.push('</g>');
+    });
+    return out.join('') + '</svg>';
+  }
+
+  function calendar(results, ctx) {
+    var s = span(results, ctx.today), esc = ctx.esc;
+    if (!s) return '';
+    var on = {}, win = {};
+    results.forEach(function (r) {
+      var date = r.actual || r.suggested || r.target;
+      if (!date || r.notDone) return;
+      (on[date] = on[date] || []).push(r);
+      if (!r.actual) for (var d = r.earliest, i = 0; d <= r.latest && i < 800; d = V.addDays(d, 1), i++) (win[d] = win[d] || []).push(r.name);
+    });
+    var html = [], first = s.from.slice(0, 8) + '01', n = 0;
+    for (var m = first; m <= s.to && n < MAX_MONTHS; m = V.addMonths(m, 1), n++) {
+      var next = V.addMonths(m, 1), lead = (V.weekday(m) + 6) % 7;
+      html.push('<div class="month"><h3>' + esc(ctx.months(m, true)) + '</h3><div class="days">' +
+        ctx.weekdays.map(function (w) { return '<span class="wd">' + esc(w) + '</span>'; }).join(''));
+      for (var j = 0; j < lead; j++) html.push('<span></span>');
+      for (var d = m; d < next; d = V.addDays(d, 1)) {
+        var info = ctx.dayInfo(d), here = on[d] || [], cls = ['day'];
+        if (info.reason) cls.push(info.reason);
+        if (win[d]) cls.push('win');
+        if (d === ctx.today) cls.push('today');
+        if (here.length) cls.push('visit', 'k-' + (here.length === 1 ? kind(here[0]) : here.some(function (r) { return /out|none/.test(kind(r)); }) ? 'out' : 'plan'));
+        var text = [ctx.fmt(d) + (d === ctx.today ? ' · ' + ctx.t('lg_today') : '')];
+        if (info.reason) text.push(ctx.dayName(d, info));
+        here.forEach(function (r) { text.push(tip(r, ctx)); });
+        if (!here.length && win[d]) text.push(ctx.t('lg_window') + ': ' + win[d].join(', '));
+        var say = text.length > 1 || here.length;
+        html.push('<span class="' + cls.join(' ') + '"' + (say ? ' data-tip="' + esc(text.join('\n')) + '"' : '') +
+          (here.length ? ' tabindex="0" role="img" aria-label="' + esc(text.join(', ').replace(/\n/g, ', ')) + '"' : '') + '><b>' + (+d.slice(8)) + '</b>' +
+          (here.length ? '<i>' + esc(here[0].name) + (here.length > 1 ? ' +' + (here.length - 1) : '') + '</i>' : '') + '</span>');
+      }
+      html.push('</div></div>');
+    }
+    return '<div class="months">' + html.join('') + '</div>' + (m <= s.to ? '<p class="muted">' + esc(ctx.t('tooLong', { n: MAX_MONTHS })) + '</p>' : '');
+  }
+
+  function legend(view, ctx) {
+    var g = function (k) { return '<svg width="18" height="18" aria-hidden="true">' + mark(k, 9, 9) + '</svg>'; };
+    var item = function (icon, key) { return '<span>' + icon + ctx.esc(ctx.t(key)) + '</span>'; };
+    var sw = function (c) { return '<i class="sw ' + c + '"></i>'; };
+    var out = [item(sw('win'), 'lg_window')];
+    if (view === 'timeline') out.push(item(sw('tgt'), 'lg_target'), item(g('plan'), 'lg_suggested'), item(g('in'), 'lg_in'), item(g('out'), 'lg_out'), item(g('none'), 'lg_none'));
+    else out.push(item(sw('plan'), 'lg_suggested'), item(sw('in'), 'lg_in'), item(sw('out'), 'lg_out'));
+    out.push(item(sw('weekend'), 'lg_weekend'), item(sw('holiday'), 'lg_holiday'));
+    if (view !== 'timeline') out.push(item(sw('half'), 'lg_half'));
+    out.push(item(sw('closure'), 'lg_closure'), item(sw('today'), 'lg_today'));
+    return out.join('');
+  }
+
+  return { timeline: timeline, calendar: calendar, legend: legend };
+}(window.VWC));
+</script>
+  <script>
+/*
+ * A second copy of the saved data for a page opened as a file (file://).
+ * There Chrome sometimes loses what was written to localStorage: seen with Chrome 159 in December 2026 in about
+ * one of seven reloads, also on an empty page, and not on a web address. IndexedDB kept everything in the same test.
+ * On a web address this does nothing.
+ */
+(function (root) {
+  'use strict';
+  var on = location.protocol === 'file:' && !!root.indexedDB, base = null, channel = null;
+  if (on && root.BroadcastChannel) { try { channel = new BroadcastChannel('vwc'); } catch (e) { /* other tabs are not told */ } }
+
+  function open() {
+    if (!base) base = new Promise(function (resolve, reject) {
+      var r = indexedDB.open('vwc', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('saved'); };
+      r.onsuccess = function () { resolve(r.result); };
+      r.onerror = function () { reject(r.error); };
+    });
+    return base;
+  }
+
+  root.VWC_KEEP = {
+    on: on,
+    // calls done with { state, prefs } (texts) or null, after two seconds at the latest
+    read: function (done) {
+      var answered = false;
+      function answer(v) { if (!answered) { answered = true; done(v || null); } }
+      setTimeout(answer, 2000);
+      open().then(function (db) {
+        var r = db.transaction('saved').objectStore('saved').get('last');
+        r.onsuccess = function () { answer(r.result); };
+        r.onerror = function () { answer(null); };
+      }).catch(function () { answer(null); });
+    },
+    write: function (state, prefs) {
+      if (!on) return;
+      if (channel) channel.postMessage(state);
+      open().then(function (db) { db.transaction('saved', 'readwrite').objectStore('saved').put({ state: state, prefs: prefs }, 'last'); })
+        .catch(function () { /* localStorage still has it */ });
+    },
+    // what another tab wrote
+    listen: function (heard) { if (channel) channel.onmessage = function (e) { heard(e.data); }; }
+  };
+}(self));
+</script>
+  <script>
+/* Page logic: state, rendering, import/export. Dates: schedule.js. Saved data: state.js. Drawings: visuals.js. */
+(function () {
+  'use strict';
+  var V = window.VWC, S = window.VWC_STATE, VIEW = window.VWC_VIEW, I18N = window.VWC_I18N, TPL = window.VWC_TEMPLATES, HOL = V.holidays, VERSION = window.VWC_VERSION, KEEP = window.VWC_KEEP;
+  var STORE = 'vwc.state.v2', OLD_STORE = 'vwc.state.v1', PREFS = 'vwc.prefs.v1';
+  var AGENDA_WEEKS = [2, 4, 8, 12, 26], REMINDERS = [0, 1, 2, 3, 7];
+  var $ = function (id) { return document.getElementById(id); };
+  var all = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+  var has = function (r, f) { return r.flags.indexOf(f) !== -1; };
+
+  function todayIso() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  // ---------- state ----------
+  function stored(key) { try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; } }
+  function defaultState() {
+    var s = S.read({ settings: { anchorDate: todayIso() }, visits: TPL.onc() });
+    return s;
+  }
+  var first = stored(STORE) || stored(OLD_STORE);
+  var state = S.read(first) || defaultState();
+  var prefs = Object.assign({
+    lang: (first && first.lang) || ((navigator.language || '').toLowerCase().indexOf('tr') === 0 ? 'tr' : 'en'),
+    view: 'timeline', agendaWeeks: 4, theme: 'auto'
+  }, stored(PREFS));
+  checkPrefs();
+  function checkPrefs() {
+    if (!I18N[prefs.lang]) prefs.lang = 'en';
+    if (['auto', 'light', 'dark'].indexOf(prefs.theme) === -1) prefs.theme = 'auto';
+    if (AGENDA_WEEKS.indexOf(prefs.agendaWeeks) === -1) prefs.agendaWeeks = 4;
+  }
+
+  var today = todayIso(), closures = { dates: [], notes: {}, bad: [] }, results = [], warned = false;
+  // what the browser holds as far as this page knows; opening the page alone writes nothing
+  var written = JSON.stringify(state), writtenPrefs = JSON.stringify(prefs);
+
+  function save() {
+    var now = JSON.stringify(state), nowPrefs = JSON.stringify(prefs);
+    if (now === written && nowPrefs === writtenPrefs) return;
+    written = now; writtenPrefs = nowPrefs;
+    KEEP.write(now, nowPrefs);
+    try {
+      localStorage.setItem(STORE, now);
+      localStorage.setItem(PREFS, nowPrefs);
+    } catch (e) { if (!warned) { warned = true; toast(t('noStore')); } }
+  }
+  function subject() { return state.subjects.find(function (s) { return s.id === state.current; }) || state.subjects[0]; }
+  function subjectName(s) { return s.label.trim() || t('unnamed', { n: state.subjects.indexOf(s) + 1 }); }
+  function visitById(id) { return state.visits.find(function (v) { return v.id === id; }); }
+  function datesEntered(s) { return Object.keys(s.actuals).length + Object.keys(s.notDone).length > 0; }
+  function clearDates() { state.subjects.forEach(function (s) { s.actuals = {}; s.notDone = {}; }); }
+
+  // undo: a copy of the state before each change; typing in one field counts as one change
+  var past = [], lastTag = '', lastTime = 0;
+  function before(tag) {
+    var now = Date.now(), same = tag && tag === lastTag && now - lastTime < 2500;
+    lastTag = tag || ''; lastTime = now;
+    if (same) return;
+    past.push(JSON.stringify(state));
+    if (past.length > 50) past.shift();
+    $('undo').disabled = false;
+  }
+  function undo() {
+    if (!past.length) { toast(t('nothingToUndo')); return; }
+    state = JSON.parse(past.pop());
+    lastTag = '';
+    drawAll();
+    toast(t('undone'));
+  }
+
+  // ---------- texts ----------
+  function t(key, vars) {
+    var s = I18N[prefs.lang][key];
+    if (s == null) s = I18N.en[key];
+    if (typeof s !== 'string') return s;
+    // "{n} [day|days]": the first word when n is 1, otherwise the second
+    if (vars && vars.n != null) s = s.replace(/\[([^|\]]*)\|([^\]]*)\]/g, function (m, one, many) { return Math.abs(vars.n) === 1 ? one : many; });
+    return s.replace(/\{(\w+)\}/g, function (m, k) { return vars ? (vars[k] != null ? vars[k] : '') : m; });
+  }
+  function options(id, list, value, text) {
+    $(id).innerHTML = list.map(function (n) { return '<option value="' + n + '"' + (n === value ? ' selected' : '') + '>' + esc(text(n)) + '</option>'; }).join('');
+  }
+  function applyI18n() {
+    document.documentElement.lang = prefs.lang;
+    document.title = t('title');
+    all('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+    all('[data-i18n-label]').forEach(function (el) { el.setAttribute('aria-label', t(el.getAttribute('data-i18n-label'))); });
+    all('[data-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === prefs.lang)); });
+    var version = t('version', { number: VERSION.number, date: fmt(VERSION.date, false) });
+    $('version').textContent = $('versionFoot').textContent = version;
+    $('coverage').textContent = t('coverage', { from: HOL.covered.from, to: HOL.covered.to }) +
+      (HOL.covered.unconfirmed.length ? ' ' + t('coverageOpen', { years: HOL.covered.unconfirmed.join(', ') }) : '');
+    options('agendaWeeks', AGENDA_WEEKS, prefs.agendaWeeks, function (n) { return t('weeks', { n: n }); });
+    options('reminder', REMINDERS.indexOf(state.settings.reminder) === -1 ? REMINDERS.concat(state.settings.reminder) : REMINDERS,
+      state.settings.reminder, function (n) { return n ? t('rem_n', { n: n }) : t('rem_0'); });
+  }
+
+  // the one-file version carries its version and date in its name
+  var oneFile = 'visit-window-calculator-' + VERSION.number + '-' + VERSION.date + '.html';
+  $('download').href = 'share/' + oneFile;
+  $('download').download = oneFile;
+
+  // ---------- light and dark ----------
+  // index.html sets the theme before the first paint; this keeps it in step afterwards
+  var system = window.matchMedia('(prefers-color-scheme: dark)');
+  function applyTheme() {
+    document.documentElement.setAttribute('data-theme', prefs.theme === 'auto' ? (system.matches ? 'dark' : 'light') : prefs.theme);
+    all('[data-theme-set]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-theme-set') === prefs.theme)); });
+  }
+  system.addEventListener('change', applyTheme);
+  all('[data-theme-set]').forEach(function (b) {
+    b.addEventListener('click', function () { prefs.theme = b.getAttribute('data-theme-set'); applyTheme(); save(); });
+  });
+
+  // ---------- formatting ----------
+  var cache = {};
+  function intl(iso, opts) {
+    var key = prefs.lang + JSON.stringify(opts);
+    if (!cache[key]) cache[key] = new Intl.DateTimeFormat(prefs.lang === 'tr' ? 'tr-TR' : 'en-GB', Object.assign({ timeZone: 'UTC' }, opts));
+    return cache[key].format(new Date(iso + 'T00:00:00Z'));
+  }
+  function weekdayName(iso) { return intl(iso, { weekday: 'short' }); }
+  function fmt(iso, withDay) {
+    if (!iso) return '–';
+    var p = iso.split('-'), s = p[2] + '.' + p[1] + '.' + p[0];
+    return withDay === false ? s : s + ' ' + weekdayName(iso);
+  }
+  function fmtShort(iso) { var p = iso.split('-'); return p[2] + '.' + p[1] + ' ' + weekdayName(iso); }
+  function monthName(iso, long) {
+    return long ? intl(iso, { month: 'long', year: 'numeric' }) : intl(iso, { month: 'short' }) + (iso.slice(5, 7) === '01' ? ' ' + iso.slice(0, 4) : '');
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function holName(h) { return h ? (prefs.lang === 'tr' ? h.tr : h.en) : ''; }
+  function info(iso) { return V.dayInfo(iso, daySettings); }
+  function dayName(iso, i) {
+    if (i.reason === 'closure') return t('lg_closure') + (closures.notes[iso] ? ': ' + closures.notes[iso] : '');
+    return i.holiday ? holName(i.holiday) : t('lg_weekend');
+  }
+  function reasonText(iso, i) {
+    if (!i || !i.reason) return '';
+    if (i.reason === 'holiday') return holName(i.holiday);
+    if (i.reason === 'closure' && closures.notes[iso]) return closures.notes[iso];
+    return t('reason_' + i.reason);
+  }
+
+  // ---------- calculation ----------
+  var daySettings = {};
+  function settingsFor(s) { return Object.assign({}, state.settings, { anchorDate: s.anchorDate, closures: closures.dates, today: today }); }
+  function resultsFor(s) { return V.compute(S.visitsFor(state, s), settingsFor(s)); }
+
+  /** [colour, text] for each thing worth saying about a visit. */
+  function statusParts(r) {
+    var out = [];
+    if (r.notDone) return [['info', t('st_notDone')]];
+    ['badDay', 'noAnchor', 'badRef', 'refUnresolved', 'day0'].forEach(function (k) { if (has(r, k)) out.push(['bad', t('st_' + k)]); });
+    if (r.actual) {
+      if (has(r, 'early')) out.push(['bad', t('st_early', { n: V.daysOutside(r) })]);
+      if (has(r, 'late')) out.push(['bad', t('st_late', { n: V.daysOutside(r) })]);
+      if (has(r, 'inWindow')) out.push(['ok', t(!r.deviation ? 'st_onTarget' : r.deviation > 0 ? 'st_inAfter' : 'st_inBefore', { n: Math.abs(r.deviation) })]);
+      if (has(r, 'future')) out.push(['warn', t('st_future')]);
+      if (has(r, 'beforeRef')) out.push(['warn', t('st_beforeRef')]);
+      if (has(r, 'actualClosed')) out.push(['warn', t('st_actualClosed', { reason: reasonText(r.actual, r.actualInfo) })]);
+    } else {
+      if (has(r, 'overdue')) out.push(['warn', t('st_overdue')]);
+      if (has(r, 'noWorkingDay')) out.push(['bad', t('st_noWorking')]);
+      else if (has(r, 'shifted')) out.push(['warn', t('st_shifted', { reason: reasonText(r.target, r.targetInfo) })]);
+      else if (r.suggested && !has(r, 'overdue')) out.push(['ok', t('st_ok')]);
+      if (has(r, 'halfDay')) out.push(['warn', t('st_half') + ': ' + holName(r.suggestedInfo.holiday)]);
+      if (has(r, 'open')) out.push(['info', t('st_open', { n: V.diffDays(r.latest, today) })]);
+    }
+    if (has(r, 'holidaysUnknown')) out.push(['info', t('st_unknown')]);
+    return out;
+  }
+  function statusPlain(r) { return statusParts(r).map(function (p) { return p[1]; }); }
+  function needsAttention(r) {
+    if (r.notDone) return false;
+    if (r.actual) return has(r, 'early') || has(r, 'late');
+    return ['noWorkingDay', 'overdue', 'badDay', 'badRef', 'refUnresolved', 'noAnchor'].some(function (f) { return has(r, f); });
+  }
+  var ICON = { ok: '✓', warn: '!', bad: '✕', info: 'i' };
+  function chip(p) { return '<span class="chip ' + p[0] + '"><i aria-hidden="true">' + ICON[p[0]] + '</i>' + esc(p[1]) + '</span>'; }
+
+  // ---------- participants ----------
+  function drawSubjects() {
+    var labels = {};
+    state.subjects.forEach(function (s) { var k = key(s); labels[k] = (labels[k] || 0) + 1; });
+    $('subjects').innerHTML = state.subjects.map(function (s) {
+      var n = (s === subject() ? results : resultsFor(s)).filter(needsAttention).length;
+      return '<button type="button" data-subject="' + esc(s.id) + '" aria-pressed="' + (s === subject()) + '">' + esc(subjectName(s)) +
+        (n ? '<b class="count" title="' + esc(t('tile_attention')) + '">' + n + '</b>' : '') + '</button>';
+    }).join('');
+    $('labelNote').textContent = state.subjects.length > 1 && labels[key(subject())] > 1 ? t('sameLabel') : '';
+    $('removeSubject').hidden = state.subjects.length < 2;
+    $('agendaCard').hidden = !state.visits.length;
+  }
+  // the calendar tells participants apart by this text, see toIcs
+  function key(s) { return s.label.trim().replace(/\s+/g, ' ').toLowerCase(); }
+
+  $('subjects').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-subject]');
+    if (!b) return;
+    select(b.getAttribute('data-subject'));
+  });
+  function select(id) {
+    state.current = id;
+    lastTag = '';
+    drawAll();
+  }
+  $('addSubject').addEventListener('click', function () {
+    before();
+    var s = S.newSubject(today, '');
+    // keep the study part of the label: "STUDY-001 / 0005" gives "STUDY-001 / "
+    var m = /^(.*\/)\s*[^/]*$/.exec(subject().label);
+    if (m) s.label = m[1] + ' ';
+    state.subjects.push(s);
+    select(s.id);
+    $('label').focus();
+  });
+  $('removeSubject').addEventListener('click', function () {
+    var s = subject();
+    if (datesEntered(s) && !confirm(t('confirmSubject', { name: subjectName(s) }))) return;
+    before();
+    state.subjects = state.subjects.filter(function (x) { return x !== s; });
+    select(state.subjects[0].id);
+  });
+
+  // ---------- settings ----------
+  var SUBJECT_FIELDS = ['label', 'anchorDate'];
+  var FIELDS = { anchorLabel: 'anchorLabel', convention: 'convention', prefer: 'prefer', chainFrom: 'chainFrom',
+    saturdayWorking: 'saturdayWorking', avoidHalf: 'avoidHalf', closures: 'closuresText' };
+  function bindSettings() {
+    SUBJECT_FIELDS.forEach(function (id) { $(id).value = subject()[id]; });
+    Object.keys(FIELDS).forEach(function (id) {
+      var el = $(id), x = state.settings[FIELDS[id]];
+      if (el.type === 'checkbox') el.checked = x; else el.value = x;
+    });
+  }
+  SUBJECT_FIELDS.concat(Object.keys(FIELDS)).forEach(function (id) {
+    var el = $(id), mine = SUBJECT_FIELDS.indexOf(id) !== -1;
+    el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', function () {
+      before('set:' + id + (mine ? state.current : ''));
+      if (id === 'anchorDate') subject().anchorDate = V.isIso(el.value) ? el.value : '';
+      else if (mine) subject()[id] = el.value;
+      else state.settings[FIELDS[id]] = el.type === 'checkbox' ? el.checked : el.value;
+      refresh();
+    });
+  });
+  $('reminder').addEventListener('change', function () { before(); state.settings.reminder = +this.value; save(); });
+
+  // ---------- table ----------
+  function anchorName() { var n = state.settings.anchorLabel.trim(); return t('ref_anchor') + (n ? ' (' + n + ')' : ''); }
+  function refOptions(idx, selected) {
+    var html = '<option value="anchor"' + (selected === 'anchor' ? ' selected' : '') + '>' + esc(t('ref_anchor')) + '</option>';
+    for (var i = 0; i < idx; i++) {
+      var v = state.visits[i];
+      html += '<option value="' + esc(v.id) + '"' + (selected === v.id ? ' selected' : '') + '>' + esc(v.name) + '</option>';
+    }
+    // keep a dangling reference visible so the error is shown rather than silently changed
+    if (selected !== 'anchor' && !state.visits.slice(0, idx).some(function (v) { return v.id === selected; })) {
+      var tgt = visitById(selected);
+      html += '<option value="' + esc(selected) + '" selected>' + esc(tgt ? tgt.name : '?') + '</option>';
+    }
+    return html;
+  }
+  // "Study day 8" is 7 days after Day 1, so days counted from the start date have their own name
+  function unitKey(v) { return v.ref === 'anchor' && v.unit === 'd' ? 'sd' : v.unit; }
+  function unitOptions(v) {
+    return ['d', 'w', 'm'].map(function (k) {
+      return '<option value="' + k + '"' + (k === v.unit ? ' selected' : '') + '>' + esc(t('unit_' + unitKey({ ref: v.ref, unit: k }))) + '</option>';
+    }).join('');
+  }
+  function sayDay(v) { return v.day == null ? '–' : t('say_' + unitKey(v), { n: v.day }); }
+  function svg(path) { return '<svg class="ic" viewBox="0 0 20 20" aria-hidden="true"><path d="' + path + '"/></svg>'; }
+  var ICONS = {
+    up: svg('M10 16V4M5 9l5-5 5 5'), down: svg('M10 4v12M5 11l5 5 5-5'), del: svg('M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6M8.7 9v4.5M11.3 9v4.5'),
+    next: svg('M3 5h14v12H3zM3 9h14M7 3v4M13 3v4'), open: svg('M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M10 6v4l3 2'),
+    alert: svg('M10 3l8 14H2zM10 8v4M10 14.5v.1'), done: svg('M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14M6.8 10l2.3 2.4 4.2-4.7'), last: svg('M5 17V3M5 4h10l-2.5 3.5L15 11H5')
+  };
+  function button(act, sign, label, name) {
+    var text = esc(label + ': ' + name);
+    return '<button type="button" data-act="' + act + '" title="' + text + '" aria-label="' + text + '">' + sign + '</button>';
+  }
+  function renderRows() {
+    var s = subject();
+    $('rows').innerHTML = state.visits.map(function (v, i) {
+      return '<tr data-id="' + esc(v.id) + '">' +
+        '<td class="num idx">' + (i + 1) + '</td>' +
+        '<td><input type="text" data-f="name" maxlength="80" value="' + esc(v.name) + '" aria-label="' + esc(t('col_visit')) + '"><span class="p" data-c="p-name"></span></td>' +
+        '<td><select data-f="ref" aria-label="' + esc(t('col_ref')) + '">' + refOptions(i, v.ref) + '</select><span class="p" data-c="p-ref"></span></td>' +
+        '<td><span class="pair"><select data-f="unit" aria-label="' + esc(t('col_day')) + '">' + unitOptions(v) + '</select>' +
+        '<input type="number" step="1" data-f="day" value="' + (v.day == null ? '' : v.day) + '" aria-label="' + esc(t('col_day')) + '"></span><span class="p" data-c="p-day"></span></td>' +
+        '<td class="num"><input type="number" min="0" step="1" data-f="minus" value="' + v.minus + '" aria-label="' + esc(t('col_minus')) + '"><span class="p" data-c="p-minus"></span></td>' +
+        '<td class="num"><input type="number" min="0" step="1" data-f="plus" value="' + v.plus + '" aria-label="' + esc(t('col_plus')) + '"><span class="p" data-c="p-plus"></span></td>' +
+        '<td class="calc" data-c="target"></td>' +
+        '<td class="calc" data-c="window"></td>' +
+        '<td class="calc" data-c="suggested"></td>' +
+        '<td><input type="date" min="1990-01-01" max="2199-12-31" data-f="actual" value="' + esc(s.actuals[v.id] || '') + '" aria-label="' + esc(t('col_actual')) + '">' +
+        '<span class="basis" data-c="read"></span></td>' +
+        '<td class="status"><span data-c="status"></span><button type="button" class="link skip no-print" data-act="skip"></button></td>' +
+        '<td class="no-print"><div class="rowbtns">' + button('up', ICONS.up, t('up'), v.name) +
+        button('down', ICONS.down, t('down'), v.name) + button('del', ICONS.del, t('del'), v.name) + '</div></td></tr>';
+    }).join('');
+    $('empty').hidden = state.visits.length > 0;
+    $('table').hidden = !state.visits.length;
+  }
+  function updateRefOptions() {
+    all('#rows tr').forEach(function (tr, i) { tr.querySelector('select[data-f="ref"]').innerHTML = refOptions(i, state.visits[i].ref); });
+  }
+
+  /** Recalculates and redraws everything except the input fields. */
+  function refresh() {
+    today = todayIso();
+    closures = V.parseClosures(state.settings.closuresText);
+    daySettings = { closures: closures.dates, saturdayWorking: state.settings.saturdayWorking };
+    results = resultsFor(subject());
+    var rows = all('#rows tr');
+    results.forEach(function (r, i) {
+      var tr = rows[i];
+      if (!tr) return;
+      var cell = function (c) { return tr.querySelector('[data-c="' + c + '"]'); };
+      var basis = '';
+      if (r.basis === 'refActual' || r.basis === 'refPlanned') {
+        basis = '<span class="basis">' + esc(t(r.basis === 'refActual' ? 'basis_actual' : 'basis_planned', { name: visitById(r.ref).name })) + '</span>';
+      }
+      cell('target').innerHTML = esc(fmt(r.target)) + basis;
+      cell('window').innerHTML = !r.target ? '–' : '<span class="nw">' + esc(fmtShort(r.earliest)) + (r.earliest === r.latest ? '' : ' –</span> <span class="nw">' + esc(fmtShort(r.latest))) + '</span>';
+      // plain text for print, where fields would cut long names
+      var v = state.visits[i];
+      cell('p-name').textContent = v.name;
+      cell('p-minus').textContent = v.minus;
+      cell('p-plus').textContent = v.plus;
+      cell('p-ref').textContent = refPlain(v);
+      cell('p-day').textContent = sayDay(v);
+      var unit = tr.querySelector('[data-f="unit"]');
+      if (unit.getAttribute('data-kind') !== unitKey(v)) { unit.setAttribute('data-kind', unitKey(v)); unit.innerHTML = unitOptions(v); }
+      cell('suggested').innerHTML = r.suggested ? '<strong class="best">' + esc(fmt(r.suggested)) + '</strong>' : '–';
+      // date fields follow the browser's own format, so the date as read is written below
+      cell('read').textContent = r.actual ? fmt(r.actual) : '';
+      cell('status').innerHTML = statusParts(r).map(chip).join('');
+      tr.classList.toggle('is-bad', needsAttention(r) && !has(r, 'overdue'));
+      tr.classList.toggle('is-skip', r.notDone);
+      tr.classList.toggle('is-done', !!r.actual);
+      var skip = tr.querySelector('[data-act="skip"]');
+      skip.textContent = t(r.notDone ? 'planned' : 'notDoneShort');
+      skip.title = t(r.notDone ? 'planned' : 'notDone') + ': ' + v.name;
+      skip.hidden = !!r.actual;
+      // for visits still ahead the link shows only when the row is in use
+      skip.classList.toggle('quiet', !r.notDone && !has(r, 'overdue') && !has(r, 'open') && !has(r, 'noWorkingDay'));
+      tr.querySelector('[data-f="actual"]').disabled = r.notDone;
+    });
+    var a = subject().anchorDate, ai = a && info(a);
+    $('anchorDay').textContent = '(' + t(state.settings.convention === 'day0' ? 'dayZero' : 'dayOne') + ')';
+    $('anchorRead').textContent = a ? t('readAs', { date: fmt(a) }) + (ai.working ? '' : ' · ' + t('anchorClosed', { reason: reasonText(a, ai) })) : t('st_noAnchor');
+    $('anchorRead').classList.toggle('bad-text', !a || !ai.working);
+    $('closuresBad').textContent = closures.bad.length ? t('closuresBad', { lines: closures.bad.join(' | ') }) : '';
+    $('printTitle').textContent = [subject().label.trim(), anchorName() + ': ' + fmt(a)].filter(Boolean).join(' · ');
+    $('printNote').textContent = t('printed', { date: fmt(today, false), from: HOL.covered.from, to: HOL.covered.to }) + ' ' + $('version').textContent + '.';
+    drawSubjects();
+    drawTiles();
+    drawVisual();
+    drawAgenda();
+    if (!$('finder').hidden) drawFinder();
+    renderHolidays();
+    save();
+  }
+  function drawAll() {
+    applyTheme();
+    applyI18n();
+    bindSettings();
+    renderRows();
+    refresh();
+    $('undo').disabled = !past.length;
+  }
+
+  // ---------- tiles ----------
+  function when(iso) {
+    var n = V.diffDays(iso, today);
+    return n === 0 ? t('tile_today') : n > 0 ? t('tile_in', { n: n }) : t('tile_ago', { n: -n });
+  }
+  function drawTiles() {
+    var open = results.filter(function (r) { return r.target && !r.actual && !r.notDone; });
+    var next = open.filter(function (r) { return !has(r, 'overdue'); })
+      .sort(function (a, b) { return (a.suggested || a.target) < (b.suggested || b.target) ? -1 : 1; })[0];
+    var done = results.filter(function (r) { return r.actual; }).length;
+    var due = results.filter(function (r) { return !r.notDone; }).length;
+    var bad = results.filter(needsAttention), now = results.filter(function (r) { return has(r, 'open'); });
+    var last = results.map(function (r) { return r.actual || r.suggested || r.target || ''; }).sort().pop();
+    var tile = function (icon, label, value, note, cls) {
+      return '<div class="tile ' + (cls || '') + '"><span>' + ICONS[icon] + esc(label) + '</span><strong>' + esc(value) + '</strong><small>' + (note || '') + '</small></div>';
+    };
+    var names = function (list) { return esc(list.slice(0, 3).map(function (r) { return r.name; }).join(', ') + (list.length > 3 ? ' …' : '')); };
+    var nextDate = next && (next.suggested || next.target);
+    $('tiles').innerHTML =
+      tile('next', t('tile_next'), next ? next.name : '–', next ? esc(fmt(nextDate) + ' · ' + when(nextDate)) : esc(t('tile_none')), 'main') +
+      tile('open', t('tile_open'), now.length, names(now), now.length ? 'live' : '') +
+      tile('alert', t('tile_attention'), bad.length, bad.length ? names(bad) : esc(t('tile_attentionHint')), bad.length ? 'alert' : '') +
+      tile('done', t('tile_done'), done + ' / ' + due, '<span class="bar"><i style="width:' + (due ? Math.round(done / due * 100) : 0) + '%"></i></span>') +
+      tile('last', t('tile_last'), last ? fmt(last, false) : '–', last ? esc(when(last)) : '');
+  }
+
+  // ---------- drawing ----------
+  var drawnWidth = 0;
+  function drawVisual() {
+    var box = $('visual');
+    $('visualCard').hidden = !results.some(function (r) { return r.target; });
+    if ($('visualCard').hidden) return;
+    drawnWidth = box.clientWidth;
+    document.body.classList.toggle('view-calendar', prefs.view === 'calendar');
+    var ctx = {
+      t: t, esc: esc, fmt: fmt, fmtShort: fmtShort, months: monthName, dayInfo: info, dayName: dayName, status: statusPlain,
+      today: today, width: drawnWidth, say: function (r) { return sayDay(visitById(r.id)); },
+      weekdays: ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10'].map(weekdayName)
+    };
+    all('[data-view]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-view') === prefs.view)); });
+    box.innerHTML = prefs.view === 'calendar' ? VIEW.calendar(results, ctx) : VIEW.timeline(results, ctx);
+    $('legend').innerHTML = VIEW.legend(prefs.view === 'calendar' ? 'calendar' : 'timeline', ctx);
+  }
+  all('[data-view]').forEach(function (b) {
+    b.addEventListener('click', function () { prefs.view = b.getAttribute('data-view'); drawVisual(); save(); });
+  });
+  window.addEventListener('resize', function () { if ($('visual').clientWidth !== drawnWidth) { hideTip(); drawVisual(); } });
+
+  // one tooltip for the drawings, by mouse and by keyboard
+  var tipBox = $('tip');
+  function hideTip() { tipBox.hidden = true; }
+  function showTip(el, x, y) {
+    var lines = el.getAttribute('data-tip').split('\n');
+    tipBox.textContent = '';
+    lines.forEach(function (line, i) { var d = document.createElement(i ? 'div' : 'strong'); d.textContent = line; tipBox.appendChild(d); });
+    tipBox.hidden = false;
+    var w = tipBox.offsetWidth, h = tipBox.offsetHeight;
+    tipBox.style.left = Math.max(8, Math.min(x + 14, document.documentElement.clientWidth - w - 8)) + 'px';
+    tipBox.style.top = (y + 18 + h > window.innerHeight ? Math.max(8, y - h - 12) : y + 18) + 'px';
+  }
+  document.addEventListener('mousemove', function (e) {
+    var el = e.target.closest && e.target.closest('[data-tip]');
+    if (el) showTip(el, e.clientX, e.clientY); else hideTip();
+  });
+  document.addEventListener('focusin', function (e) {
+    var el = e.target.closest && e.target.closest('[data-tip]');
+    if (!el || !el.matches(':focus-visible')) return hideTip();
+    var b = el.getBoundingClientRect();
+    showTip(el, b.left + Math.min(b.width / 2, 160), b.bottom - 10);
+  });
+  window.addEventListener('scroll', hideTip, true);
+
+  // ---------- start date finder ----------
+  $('finderOpen').addEventListener('click', function () { toggle('finder', 'finderOpen'); if (!$('finder').hidden) { if (!$('finderFrom').value) $('finderFrom').value = today; drawFinder(); } });
+  ['finderFrom', 'finderDays'].forEach(function (id) { $(id).addEventListener('change', drawFinder); });
+  function drawFinder() {
+    var from = $('finderFrom').value;
+    if (!V.isIso(from) || !state.visits.length) { $('finderOut').innerHTML = ''; return; }
+    var days = V.tryAnchors(S.visitsFor(state, subject()), settingsFor(subject()), from, +$('finderDays').value);
+    var html = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10']
+      .map(function (d) { return '<span class="wd">' + esc(weekdayName(d)) + '</span>'; });
+    for (var i = (V.weekday(from) + 6) % 7; i > 0; i--) html.push('<span></span>');
+    days.forEach(function (o) {
+      var note = [], tip = [fmt(o.date)];
+      if (!o.working) {
+        html.push('<span class="off" data-tip="' + esc(fmt(o.date) + '\n' + dayName(o.date, info(o.date))) + '">' + esc(o.date.slice(8) + '.' + o.date.slice(5, 7)) + '</span>');
+        return;
+      }
+      [['none', 'finderNone'], ['half', 'finderHalf'], ['moved', 'finderMoved']].forEach(function (k) {
+        if (!o[k[0]].length) return;
+        note.push(t(k[1], { n: o[k[0]].length }));
+        tip.push(t(k[1], { n: o[k[0]].length }) + ': ' + o[k[0]].join(', '));
+      });
+      if (!note.length) { note.push(t('finderOk')); tip.push(t('finderOk')); }
+      html.push('<button type="button" class="' + o.level + '" data-date="' + o.date + '" aria-pressed="' + (o.date === subject().anchorDate) + '" data-tip="' + esc(tip.join('\n')) + '">' +
+        '<b><i aria-hidden="true">' + ICON[o.level] + '</i>' + esc(o.date.slice(8) + '.' + o.date.slice(5, 7)) + '</b><small>' + esc(note.join(', ')) + '</small></button>');
+    });
+    $('finderOut').innerHTML = html.join('');
+  }
+  $('finderOut').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-date]');
+    if (!b) return;
+    var d = b.getAttribute('data-date'), s = subject();
+    if (d !== s.anchorDate && datesEntered(s) && !confirm(t('confirmAnchor', { date: fmt(d) }))) return;
+    before();
+    s.anchorDate = d;
+    bindSettings();
+    refresh();
+    toast(t('finderUsed', { date: fmt(d) }));
+  });
+
+  // ---------- all participants ----------
+  function agendaItems() {
+    return V.agenda(state.subjects.map(function (s) { return { subject: s, results: resultsFor(s) }; }), today, prefs.agendaWeeks * 7);
+  }
+  function drawAgenda() {
+    var items = agendaItems(), ahead = items.filter(function (i) { return !i.overdue; }), late = items.filter(function (i) { return i.overdue; });
+    var row = function (i, d) {
+      return '<tr><td class="calc">' + (d ? '<strong>' + esc(fmt(i.date)) + '</strong>' + (i.sameDay > 1 ? '<span class="basis">' + esc(t('sameDay', { n: i.sameDay })) + '</span>' : '') : '') + '</td>' +
+        '<td><button type="button" class="link" data-subject="' + esc(i.subject.id) + '">' + esc(subjectName(i.subject)) + '</button></td>' +
+        '<td>' + esc(i.r.name) + '</td><td class="calc">' + esc(fmtShort(i.r.earliest) + ' – ' + fmtShort(i.r.latest)) + '</td>' +
+        '<td class="status">' + statusParts(i.r).map(chip).join('') + '</td></tr>';
+    };
+    var body = function (list) { return list.map(function (i, k) { return row(i, !k || list[k - 1].date !== i.date); }).join(''); };
+    var head = '<thead><tr>' + ['col_date', 'col_participant', 'col_visit', 'col_window', 'col_status'].map(function (k) { return '<th>' + esc(t(k)) + '</th>'; }).join('') + '</tr></thead>';
+    var html = '';
+    if (ahead.length) {
+      var top = ahead.reduce(function (a, b) { return b.sameDay > a.sameDay ? b : a; });
+      html += '<p class="muted">' + esc(t('agendaCount', { n: ahead.length, date: fmt(top.date), m: top.sameDay })) + '</p>' +
+        '<div class="table-wrap"><table class="plain">' + head + '<tbody>' + body(ahead) + '</tbody></table></div>';
+    } else html += '<p class="empty">' + esc(t('agendaNone')) + '</p>';
+    if (late.length) {
+      html += '<details' + (lateOpen ? ' open' : '') + '><summary>' + esc(t('agendaOverdue')) + ' (' + late.length + ')</summary><div class="table-wrap"><table class="plain">' + head + '<tbody>' + body(late) + '</tbody></table></div></details>';
+    }
+    $('agenda').innerHTML = html;
+  }
+  var lateOpen = false;
+  $('agenda').addEventListener('toggle', function (e) { lateOpen = e.target.open; }, true);
+  $('agenda').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-subject]');
+    if (b) { select(b.getAttribute('data-subject')); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+  });
+  $('agendaWeeks').addEventListener('change', function () { prefs.agendaWeeks = +this.value; drawAgenda(); save(); });
+  $('agendaCsv').addEventListener('click', function () {
+    var csv = V.toCsv(agendaItems(), t('agenda_headers'), function (i) {
+      return [fmt(i.date, false), subjectName(i.subject), i.r.name, fmt(i.r.earliest, false), fmt(i.r.latest, false), statusPlain(i.r).join(' | ')];
+    });
+    download('visits_' + today + '.csv', csv, 'text/csv;charset=utf-8');
+  });
+  $('agendaIcs').addEventListener('click', function () {
+    var labels = state.subjects.map(key);
+    if (labels.some(function (k, i) { return labels.indexOf(k) !== i; })) { toast(t('sameLabel')); return; }
+    download('visits_' + today + '.ics', V.toIcsAll(state.subjects.map(function (s) { return { results: resultsFor(s), opts: icsOptions(s) }; })), 'text/calendar;charset=utf-8');
+    if (labels.indexOf('') !== -1) toast(t('icsNoLabel'));
+  });
+
+  // ---------- holidays ----------
+  function renderHolidays() {
+    var dates = [];
+    results.forEach(function (r) { if (r.earliest) dates.push(r.earliest, r.latest); if (r.actual) dates.push(r.actual); });
+    dates.sort();
+    var from = dates[0], to = dates[dates.length - 1], items = [];
+    if (from && V.diffDays(to, from) > 366 * 5) to = V.addDays(from, 366 * 5);
+    for (var d = from; d && d <= to; d = V.addDays(d, 1)) {
+      var h = HOL.lookup(d), shut = closures.dates.indexOf(d) !== -1;
+      if (h || shut) {
+        items.push('<li class="' + (shut ? 'closure' : h.type) + '"><b>' + esc(fmt(d)) + '</b> ' +
+          esc([h ? holName(h) : '', shut ? dayName(d, { reason: 'closure' }) : ''].filter(Boolean).join(' · ')) + '</li>');
+      }
+    }
+    $('holidayList').innerHTML = items.length ? items.join('') : '<li>' + esc(t('holidaysNone')) + '</li>';
+  }
+
+  // ---------- row events ----------
+  function onField(e) {
+    var el = e.target, f = el.getAttribute('data-f');
+    if (!f) return;
+    var v = visitById(el.closest('tr').getAttribute('data-id'));
+    if (!v) return;
+    before(f + v.id);
+    if (f === 'actual') {
+      if (V.isIso(el.value)) subject().actuals[v.id] = el.value; else delete subject().actuals[v.id];
+    } else if (f === 'day') v.day = V.validDay(el.value) ? Math.trunc(+el.value) : null;
+    else if (f === 'minus' || f === 'plus') v[f] = Math.max(0, parseInt(el.value, 10) || 0);
+    else v[f] = el.value;
+    if (f === 'name') updateRefOptions();
+    refresh();
+  }
+  $('rows').addEventListener('input', function (e) { if (e.target.tagName !== 'SELECT') onField(e); });
+  $('rows').addEventListener('change', function (e) { if (e.target.tagName === 'SELECT') onField(e); });
+  $('rows').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-act]');
+    if (!b) return;
+    var id = b.closest('tr').getAttribute('data-id'), act = b.getAttribute('data-act');
+    var i = state.visits.findIndex(function (v) { return v.id === id; }), v = state.visits[i], s = subject();
+    if (act === 'up' && !i || act === 'down' && i === state.visits.length - 1) return;
+    if (act === 'del' && state.subjects.some(function (x) { return x.actuals[id]; }) && !confirm(t('confirmDelete', { name: v.name }))) return;
+    before();
+    if (act === 'up' || act === 'down') {
+      var j = act === 'up' ? i - 1 : i + 1;
+      state.visits[i] = state.visits[j]; state.visits[j] = v;
+    } else if (act === 'skip') {
+      if (s.notDone[id]) delete s.notDone[id]; else { s.notDone[id] = true; delete s.actuals[id]; }
+    } else {
+      state.visits = V.removeVisit(state.visits, id, settingsFor(s));
+      state.subjects.forEach(function (x) { delete x.actuals[id]; delete x.notDone[id]; });
+    }
+    drawAll();
+    var again = all('#rows tr').find(function (tr) { return tr.getAttribute('data-id') === id; });
+    var b2 = again && again.querySelector('[data-act="' + act + '"]');
+    if (b2 && !b2.hidden) b2.focus();
+  });
+
+  // ---------- toolbar ----------
+  function toggle(panel, opener) {
+    $(panel).hidden = !$(panel).hidden;
+    $(opener).setAttribute('aria-expanded', String(!$(panel).hidden));
+  }
+  function mayDrop(question) { return !state.subjects.some(datesEntered) || confirm(t(question)); }
+  $('undo').addEventListener('click', undo);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') hideTip();
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { e.preventDefault(); undo(); }
+  });
+  $('loadTemplate').addEventListener('click', function () {
+    if (!mayDrop('confirmTemplate')) return;
+    before();
+    clearDates();
+    state.visits = TPL[$('template').value]();
+    drawAll();
+  });
+  $('addVisit').addEventListener('click', function () {
+    before();
+    state.visits.push({ id: V.newId(), name: t('newVisit'), ref: 'anchor', day: 1, unit: 'd', minus: 0, plus: 0 });
+    drawAll();
+    var inputs = all('#rows input[data-f="name"]'), el = inputs[inputs.length - 1];
+    el.focus(); el.select();
+  });
+  $('clearAll').addEventListener('click', function () {
+    if (!state.visits.length || !mayDrop('confirmClear')) return;
+    before();
+    clearDates();
+    state.visits = [];
+    drawAll();
+  });
+
+  $('wipe').addEventListener('click', function () {
+    if (!confirm(t('confirmWipe'))) return;
+    try { [STORE, OLD_STORE].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* nothing is stored */ }
+    past = []; lastTag = ''; written = null; // the empty schedule is written, so that other tabs drop theirs too
+    state = defaultState();
+    $('pasteText').value = '';
+    drawAll();
+    toast(t('wiped'));
+  });
+
+  // repeating visits
+  function syncRepeatMode() {
+    if (!state.visits.length) $('repChain').checked = false;
+    $('repRefWrap').hidden = !$('repChain').checked;
+    $('repFirstDayWrap').hidden = $('repChain').checked;
+  }
+  $('addRepeat').addEventListener('click', function () {
+    toggle('repeatPanel', 'addRepeat');
+    $('repRef').innerHTML = state.visits.map(function (v, i) {
+      return '<option value="' + esc(v.id) + '"' + (i === state.visits.length - 1 ? ' selected' : '') + '>' + esc(v.name) + '</option>';
+    }).join('');
+    syncRepeatMode();
+  });
+  $('repChain').addEventListener('change', syncRepeatMode);
+  $('repCancel').addEventListener('click', function () { toggle('repeatPanel', 'addRepeat'); });
+  var LENGTH = { d: 1, w: 7, m: 30.4 };
+  $('repeatPanel').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var num = function (id, d) { var n = parseInt($(id).value, 10); return isNaN(n) ? d : n; };
+    var chain = $('repChain').checked && !!visitById($('repRef').value);
+    var vs = V.generateRepeating({
+      pattern: $('repPattern').value || 'Visit {n}', startNumber: num('repStart', 1),
+      count: Math.min(60, Math.max(1, num('repCount', 1))), interval: Math.max(1, num('repInterval', 7)), unit: $('repUnit').value,
+      minus: Math.max(0, num('repMinus', 0)), plus: Math.max(0, num('repPlus', 0)),
+      chain: chain, ref: chain ? $('repRef').value : 'anchor', firstDay: num('repFirstDay', 1)
+    });
+    before();
+    if (chain) {
+      // Visits that counted from the reference with a shorter interval (e.g. C1D8 after C1D1) stay put;
+      // those with an equal or longer interval (e.g. End of treatment after the last cycle) now count
+      // from the last new visit. New visits go after the reference and the visits that stay.
+      var refId = $('repRef').value, interval = vs[0].day * LENGTH[vs[0].unit];
+      var at = state.visits.findIndex(function (v) { return v.id === refId; });
+      var last = vs[vs.length - 1];
+      state.visits.forEach(function (v, i) {
+        if (v.ref !== refId) return;
+        if (v.day * LENGTH[v.unit] < interval) at = Math.max(at, i);
+        else v.ref = last.id;
+      });
+      Array.prototype.splice.apply(state.visits, [at + 1, 0].concat(vs));
+    } else {
+      state.visits = state.visits.concat(vs);
+    }
+    toggle('repeatPanel', 'addRepeat');
+    drawAll();
+  });
+
+  // paste from Excel
+  $('pasteOpen').addEventListener('click', function () { toggle('pastePanel', 'pasteOpen'); if (!$('pastePanel').hidden) $('pasteText').focus(); });
+  $('pasteCancel').addEventListener('click', function () { toggle('pastePanel', 'pasteOpen'); });
+  $('pastePanel').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var got = V.parseVisits($('pasteText').value);
+    if (got.visits.length) {
+      before();
+      state.visits = state.visits.concat(got.visits);
+    }
+    if (got.bad.length || !got.visits.length) {
+      $('pasteText').value = got.bad.join('\n') || $('pasteText').value;
+      toast(t('paste_bad', { n: got.visits.length, lines: got.bad.join(' | ') || '–' }));
+    } else {
+      $('pasteText').value = '';
+      toggle('pastePanel', 'pasteOpen');
+      toast(t('paste_done', { n: got.visits.length }));
+    }
+    drawAll();
+  });
+
+  // ---------- save / open ----------
+  function download(name, text, mime) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: mime }));
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
+  function baseName() {
+    var l = subject().label.replace(/[^\p{L}\p{N}_.\- ]+/gu, ' ').trim().replace(/\s+/g, '_');
+    return l ? 'visit-windows_' + l : 'visit-windows';
+  }
+  $('saveJson').addEventListener('click', function () {
+    download(state.subjects.length > 1 ? 'visit-windows_' + today + '.json' : baseName() + '.json', JSON.stringify(state, null, 2), 'application/json');
+  });
+  $('openJson').addEventListener('click', function () { $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function () {
+    var f = this.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      var next = null;
+      try { next = S.read(JSON.parse(reader.result)); } catch (e) { /* not JSON */ }
+      if (!next) { toast(t('badFile')); return; }
+      before();
+      state = next;
+      drawAll();
+      toast(t('loaded'));
+    };
+    reader.readAsText(f);
+    this.value = '';
+  });
+
+  // ---------- exports ----------
+  function refPlain(v) {
+    if (v.ref === 'anchor') return anchorName();
+    var r = visitById(v.ref);
+    return r ? r.name : '?';
+  }
+  $('exportCsv').addEventListener('click', function () {
+    var csv = V.toCsv(results, t('csv_headers'), function (r) {
+      var v = state.visits[r.index];
+      return [r.name, refPlain(v), v.day, t('unit_' + unitKey(v)), r.minus, r.plus, fmt(r.target, false), fmt(r.earliest, false), fmt(r.latest, false),
+        fmt(r.suggested, false), r.actual ? fmt(r.actual, false) : '', r.deviation == null ? '' : r.deviation, statusPlain(r).join(' | ')];
+    });
+    download(baseName() + '.csv', csv, 'text/csv;charset=utf-8');
+  });
+  function icsOptions(s) {
+    return {
+      label: s.label, anchorDate: s.anchorDate, reminder: state.settings.reminder,
+      describe: function (r) {
+        return (r.target ? t('ics_desc', { target: fmt(r.target, false), earliest: fmt(r.earliest, false), latest: fmt(r.latest, false) }) + ' ' : '') +
+          statusPlain(r).join(' | ');
+      }
+    };
+  }
+  $('exportIcs').addEventListener('click', function () {
+    download(baseName() + '.ics', V.toIcs(results, icsOptions(subject())), 'text/calendar;charset=utf-8');
+    if (!subject().label.trim()) toast(t('icsNoLabel'));
+  });
+  $('print').addEventListener('click', function () { window.print(); });
+
+  var toastTimer;
+  function toast(msg) {
+    $('toast').textContent = msg;
+    $('toast').hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { $('toast').hidden = true; }, Math.max(3500, msg.length * 70));
+  }
+
+  // ---------- language, other tabs, new day ----------
+  all('[data-lang]').forEach(function (b) {
+    b.addEventListener('click', function () { prefs.lang = b.getAttribute('data-lang'); drawAll(); });
+  });
+  window.addEventListener('storage', function (e) { if (e.key === STORE && e.newValue) adopt(e.newValue); });
+  KEEP.listen(adopt);
+  function adopt(text) {
+    if (text === written) return;
+    var next = null;
+    try { next = S.read(JSON.parse(text)); } catch (x) { /* ignore */ }
+    if (!next) return;
+    // the chosen participant is each tab's own; without this check two tabs would answer each other for ever
+    var mine = state.current;
+    next.current = mine;
+    if (JSON.stringify(next) === JSON.stringify(state)) return;
+    before();
+    state = next;
+    if (state.subjects.some(function (s) { return s.id === mine; })) state.current = mine;
+    written = JSON.stringify(state); // already saved by the other tab; writing it back could undo a newer change there
+    applyI18n(); bindSettings(); renderRows();
+    refresh();
+    toast(t('otherTab'));
+  }
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && today !== todayIso()) refresh(); });
+
+  if (!KEEP.on) drawAll();
+  else KEEP.read(function (kept) {
+    try {
+      var next = kept && S.read(JSON.parse(kept.state));
+      if (next) {
+        state = next; written = JSON.stringify(state);
+        Object.assign(prefs, JSON.parse(kept.prefs)); checkPrefs(); writtenPrefs = JSON.stringify(prefs);
+      }
+    } catch (e) { /* the copy in localStorage is used */ }
+    drawAll();
+  });
+}());
+</script>
+</body>
+</html>

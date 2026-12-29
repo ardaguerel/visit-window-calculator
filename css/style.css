@@ -41,6 +41,7 @@ body { margin: 0; background: var(--bg); color: var(--text);
 .ttl { flex: 1; min-width: 0; }
 h1 { margin: 0; font-size: 1.5rem; line-height: 1.2; }
 .sub { margin: 3px 0 0; color: #d5e0f2; font-size: .93rem; }
+.version { display: inline-block; margin-left: 4px; padding: 1px 9px; border-radius: 99px; background: rgba(255, 255, 255, .14); color: #fff; font-size: .8rem; white-space: nowrap; }
 h2 { font-size: 1.15rem; margin: 0 0 12px; letter-spacing: -.005em; }
 .hint { margin: 2px 0 0; color: var(--muted); font-size: .86rem; }
 h3 { font-size: 1rem; margin: 0 0 10px; }
@@ -239,7 +240,7 @@ details { margin-top: 12px; } summary { cursor: pointer; color: var(--muted); fo
 .holidays b { font-weight: 600; font-variant-numeric: tabular-nums; }
 footer { color: var(--muted); font-size: .82rem; padding: 4px 2px 30px; }
 footer a { color: inherit; }
-.print-only { display: none; }
+.print-only, html[data-single] .only-web, html:not([data-single]) .only-single { display: none; }
 
 @media (max-width: 640px) {
   .wrap { padding: 0 12px; } .card { padding: 14px; } .logo { display: none; } .head { flex-wrap: wrap; gap: 10px; } .ttl { flex: 1 0 100%; } .switches { justify-content: flex-start; } h1 { font-size: 1.2rem; }
